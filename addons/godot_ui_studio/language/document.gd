@@ -1,0 +1,177 @@
+@tool
+extends RefCounted
+
+# Columns are offsets in the original line, with an exclusive end.
+var root: Dictionary = {}
+var owners: Dictionary = {}
+var error := ""
+var error_line := 0
+var error_column := 0
+var _line := ""
+var _row := 0
+var _pos := 0
+
+func parse(source: String) -> void:
+	root = {}
+	owners.clear()
+	error = ""
+	var stack: Array[Dictionary] = []
+	var lines := source.split("\n")
+	for index in lines.size():
+		_row = index
+		_line = lines[index].trim_suffix("\r")
+		_pos = 0
+		_space()
+		if _end():
+			continue
+		var prefix := _line.left(_pos)
+		while not stack.is_empty() and prefix.length() <= stack.back().indent.length():
+			stack.pop_back()
+		var parent: Dictionary = {} if stack.is_empty() else stack.back()
+		if parent.is_empty():
+			if not prefix.is_empty() or not root.is_empty():
+				_fail("Expected one unindented root control.")
+		elif not prefix.begins_with(parent.indent) or (parent.body_indent != "" and prefix != parent.body_indent):
+			_fail("Inconsistent indentation in this block.")
+		else:
+			parent.body_indent = prefix
+		if not error.is_empty():
+			return
+		if _peek() == ".":
+			if parent.is_empty():
+				_fail("A modifier needs a control.")
+			else:
+				_modifiers(parent)
+				owners[index] = parent.line
+		else:
+			var key := _identifier()
+			if key == "":
+				_fail("Expected a control or property name.")
+			elif key[0] == key[0].to_lower():
+				if parent.is_empty() or not parent.block:
+					_fail("Properties belong inside a control block.")
+				elif _take(":"):
+					_property(parent, key, "")
+					owners[index] = parent.line
+			else:
+				var node := {"type": key, "indent": prefix, "body_indent": "", "block": false,
+					"line": index, "props": {}, "children": []}
+				if parent.is_empty():
+					root = node
+				elif parent.block:
+					parent.children.append(node)
+				else:
+					_fail("Add ':' to the parent before adding children.")
+				owners[index] = index
+				_header(node)
+				stack.append(node)
+		if error.is_empty() and not _end():
+			_fail("Unexpected text.")
+		if not error.is_empty():
+			return
+	if root.is_empty():
+		_fail("Expected a root control.")
+
+func _header(node: Dictionary) -> void:
+	if _peek() == "(":
+		_pos += 1
+		if _peek() != ")":
+			while error.is_empty():
+				var start := _pos
+				var key := _identifier()
+				if key != "" and _peek() == ":":
+					_pos += 1
+				else:
+					_pos = start
+					key = "text"
+				_property(node, key, ",)")
+				if _peek() != ",":
+					break
+				_pos += 1
+		_take(")")
+	_modifiers(node)
+	node.header_end = _line.left(_pos).strip_edges(false, true).length()
+	if _peek() == ":":
+		_pos += 1
+		node.block = true
+
+func _modifiers(node: Dictionary) -> void:
+	while error.is_empty() and _peek() == ".":
+		_pos += 1
+		var key := _identifier()
+		if key == "":
+			_fail("Expected a modifier name.")
+			return
+		if _take("("):
+			_property(node, key, ")")
+			_take(")")
+
+func _property(node: Dictionary, key: String, stops: String) -> void:
+	_space()
+	var start := _pos
+	var depth := 0
+	var quoted := false
+	while _pos < _line.length():
+		var ch := _line[_pos]
+		if quoted:
+			if ch == "\\":
+				_pos += 1
+			elif ch == "\"":
+				quoted = false
+		elif ch == "\"":
+			quoted = true
+		elif ch == "#" or (depth == 0 and ch in stops):
+			break
+		elif ch == "(":
+			depth += 1
+		elif ch == ")":
+			depth -= 1
+			if depth < 0:
+				break
+		_pos += 1
+	var raw := _line.substr(start, _pos - start).strip_edges()
+	key = key.to_snake_case()
+	if key == "spacing":
+		key = "separation"
+	if key.begins_with("on_"):
+		key = key.trim_prefix("on_")
+	if raw.is_empty() or quoted or depth != 0:
+		_fail("Incomplete value for '%s'." % key)
+	elif node.props.has(key):
+		_fail("Duplicate property '%s'." % key)
+	else:
+		node.props[key] = {"raw": raw, "line": _row, "start": start, "end": start + raw.length()}
+
+func _identifier() -> String:
+	_space()
+	var start := _pos
+	while _pos < _line.length():
+		var ch := _line[_pos]
+		if not (ch == "_" or ch.to_lower() != ch.to_upper() or ch.is_valid_int()):
+			break
+		_pos += 1
+	return _line.substr(start, _pos - start)
+
+func _space() -> void:
+	while _pos < _line.length() and _line[_pos] in [" ", "\t"]:
+		_pos += 1
+
+func _peek() -> String:
+	_space()
+	return _line[_pos] if _pos < _line.length() else ""
+
+func _end() -> bool:
+	return _peek() in ["", "#"]
+
+func _take(token: String) -> bool:
+	if _peek() != token:
+		_fail("Expected '%s'." % token)
+		return false
+	_pos += 1
+	return true
+
+func _fail(message: String) -> void:
+	if error.is_empty():
+		error = message
+		error_line = _row
+		error_column = _pos

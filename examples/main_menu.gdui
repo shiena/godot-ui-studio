@@ -1,0 +1,6 @@
+CenterContainer:
+    script: "res://examples/main_menu.gd"
+    VStack(spacing: 12):
+        Text("UI Studio").font_size(32)
+        Text("0").name("Count").horizontal_alignment(center)
+        Button("Count up").pressed(count_up)

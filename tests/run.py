@@ -1,0 +1,46 @@
+"""Run the importer and editor integration tests in an isolated Godot project."""
+
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def run(engine, project, args, expected=""):
+    result = subprocess.run(
+        [engine, "--headless", "--path", str(project), *args],
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        encoding="utf-8", errors="replace", timeout=90,
+    )
+    print(result.stdout, end="")
+    if result.returncode or expected not in result.stdout or "ERROR:" in result.stdout:
+        raise SystemExit(1)
+
+
+def main(engine):
+    with tempfile.TemporaryDirectory(prefix="godot-ui-studio-") as directory:
+        project = Path(directory)
+        for name in ("addons", "examples", "tests"):
+            shutil.copytree(ROOT / name, project / name)
+        settings = (ROOT / "project.godot").read_text(encoding="utf-8")
+        suite = project / "addons" / "studio_tests"
+        suite.mkdir()
+        shutil.copyfile(ROOT / "tests/test_editor.gd", suite / "test_editor.gd")
+        (suite / "plugin.cfg").write_text(
+            '[plugin]\nname="Studio tests"\nscript="test_editor.gd"\n', encoding="utf-8",
+        )
+        settings = settings.replace(
+            '"res://addons/godot_ui_studio/plugin.cfg"',
+            '"res://addons/godot_ui_studio/plugin.cfg", "res://addons/studio_tests/plugin.cfg"',
+        )
+        (project / "project.godot").write_text(settings, encoding="utf-8")
+        run(engine, project, ["--editor", "--import"], "PASS: inspector")
+        run(engine, project, ["--script", "tests/test_scene.gd"], "PASS: DSL")
+        run(engine, project, ["--quit-after", "5"])
+
+
+if __name__ == "__main__":
+    main(sys.argv[1] if len(sys.argv) > 1 else "godot")

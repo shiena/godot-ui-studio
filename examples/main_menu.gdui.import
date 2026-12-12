@@ -1,0 +1,14 @@
+[remap]
+
+importer="godot_ui_studio.scene"
+type="PackedScene"
+uid="uid://dp2bqka27nmdq"
+path="res://.godot/imported/main_menu.gdui-25e3610e70357ae38b788aaf1acbfc5f.scn"
+
+[deps]
+
+source_file="res://examples/main_menu.gdui"
+dest_files=["res://.godot/imported/main_menu.gdui-25e3610e70357ae38b788aaf1acbfc5f.scn"]
+
+[params]
+

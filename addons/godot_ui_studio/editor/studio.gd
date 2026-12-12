@@ -1,0 +1,498 @@
+@tool
+extends VBoxContainer
+
+const Compiler = preload("../language/compiler.gd")
+const Outline = preload("outline.gd")
+const Preview = preload("preview.gd")
+const SAMPLE := "res://examples/main_menu.gdui"
+const TEMPLATE := "VStack(spacing: 12):\n    Text(\"Hello, Godot\").font_size(24)\n"
+const SIZES := [Vector2i(640, 360), Vector2i(360, 640), Vector2i(1280, 720)]
+
+var code := CodeEdit.new()
+var outline := Outline.new()
+var preview := Preview.new()
+var inspector := VBoxContainer.new()
+var status := Label.new()
+var title := Label.new()
+var debounce := Timer.new()
+var dialog := EditorFileDialog.new()
+var discard := ConfirmationDialog.new()
+var path := ""
+var baseline := ""
+var _crlf := false
+var _action := ""
+var _pending: Callable
+var _compiler: Compiler
+var _compiled := ""
+var _nodes := {}
+var _items := {}
+var _selected := -1
+var _syncing := false
+var _conflict := false
+var _watch_time := 0.0
+
+func _ready() -> void:
+	size_flags_horizontal = SIZE_EXPAND_FILL
+	size_flags_vertical = SIZE_EXPAND_FILL
+	var toolbar := HBoxContainer.new()
+	add_child(toolbar)
+	_button(toolbar, "新規", func(): _guard_switch(func(): _choose("new")))
+	_button(toolbar, "開く", func(): _guard_switch(func(): _choose("open")))
+	_button(toolbar, "保存", save_document)
+	_button(toolbar, "別名保存", func(): _choose("copy"))
+	_button(toolbar, "シーンを書き出す", func(): _choose("export"))
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	title.size_flags_horizontal = SIZE_EXPAND_FILL
+	toolbar.add_child(title)
+
+	var split := HSplitContainer.new()
+	split.size_flags_vertical = SIZE_EXPAND_FILL
+	add_child(split)
+	var left := _pane(split, "階層")
+	left.custom_minimum_size.x = 185 * EditorInterface.get_editor_scale()
+	var structure := HBoxContainer.new()
+	left.add_child(structure)
+	var add := MenuButton.new()
+	add.text = "子を追加"
+	structure.add_child(add)
+	for type in ["Text", "Button", "VStack", "HStack", "Spacer", "PanelContainer"]:
+		add.get_popup().add_item(type)
+	add.get_popup().id_pressed.connect(func(id): _add_child_control(add.get_popup().get_item_text(id)))
+	_button(structure, "削除", _remove_selected)
+	outline.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	outline.size_flags_vertical = SIZE_EXPAND_FILL
+	left.add_child(outline)
+	outline.item_selected.connect(_tree_selected)
+	outline.move_requested.connect(_move)
+	var rest := HSplitContainer.new()
+	rest.size_flags_horizontal = SIZE_EXPAND_FILL
+	split.add_child(rest)
+	var center := _pane(rest, "ソース")
+	center.size_flags_horizontal = SIZE_EXPAND_FILL
+	code.size_flags_vertical = SIZE_EXPAND_FILL
+	code.gutters_draw_line_numbers = true
+	code.highlight_current_line = true
+	code.indent_use_spaces = true
+	code.indent_size = 4
+	code.code_completion_enabled = true
+	code.code_completion_requested.connect(_complete)
+	code.text_changed.connect(_edited)
+	code.caret_changed.connect(_caret_changed)
+	var colors := CodeHighlighter.new()
+	var settings := EditorInterface.get_editor_settings()
+	var palette := "text_editor/theme/highlighting/"
+	colors.symbol_color = settings.get_setting(palette + "symbol_color")
+	colors.function_color = settings.get_setting(palette + "function_color")
+	colors.member_variable_color = settings.get_setting(palette + "member_variable_color")
+	colors.number_color = settings.get_setting(palette + "number_color")
+	colors.add_color_region("\"", "\"", settings.get_setting(palette + "string_color"))
+	colors.add_color_region("#", "", settings.get_setting(palette + "comment_color"), true)
+	for alias in Compiler.ALIASES:
+		colors.add_keyword_color(alias, settings.get_setting(palette + "engine_type_color"))
+	code.syntax_highlighter = colors
+	center.add_child(code)
+	var right := VSplitContainer.new()
+	right.size_flags_horizontal = SIZE_EXPAND_FILL
+	rest.add_child(right)
+	var canvas := _pane(right, "プレビュー")
+	canvas.size_flags_vertical = SIZE_EXPAND_FILL
+	var sizes := OptionButton.new()
+	for res: Vector2i in SIZES:
+		sizes.add_item("%d × %d" % [res.x, res.y])
+	sizes.item_selected.connect(func(index): preview.viewport.size = SIZES[index])
+	canvas.add_child(sizes)
+	canvas.add_child(preview)
+	preview.picked.connect(func(line): _select(line, true))
+	var fields := _pane(right, "プロパティ")
+	fields.size_flags_vertical = SIZE_EXPAND_FILL
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	fields.add_child(scroll)
+	inspector.size_flags_horizontal = SIZE_EXPAND_FILL
+	scroll.add_child(inspector)
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(status)
+
+	add_child(dialog)
+	dialog.access = EditorFileDialog.ACCESS_RESOURCES
+	dialog.file_selected.connect(_file_selected)
+	add_child(discard)
+	discard.dialog_text = "現在の未保存の変更を破棄しますか？"
+	discard.confirmed.connect(func(): _pending.call())
+	debounce.one_shot = true
+	debounce.wait_time = 0.18
+	add_child(debounce)
+	debounce.timeout.connect(_refresh)
+	var recovery = EditorInterface.get_editor_settings().get_project_metadata("ui_studio", "draft", {})
+	if recovery is Dictionary and recovery.has_all(["path", "baseline", "text"]):
+		_load_text(recovery.path, recovery.baseline)
+		code.text = recovery.text
+		_refresh()
+		status.text = "未保存の編集を復元しました。"
+	elif FileAccess.file_exists(SAMPLE):
+		_open(SAMPLE)
+	else:
+		_load_text("", TEMPLATE)
+
+func _pane(parent: Control, heading: String) -> VBoxContainer:
+	var pane := VBoxContainer.new()
+	parent.add_child(pane)
+	var label := Label.new()
+	label.text = heading
+	pane.add_child(label)
+	return pane
+
+func _button(parent: Control, caption: String, action: Callable) -> Button:
+	var button := Button.new()
+	button.text = caption
+	button.pressed.connect(action)
+	parent.add_child(button)
+	return button
+
+func _guard_switch(action: Callable) -> void:
+	if is_dirty():
+		_pending = action
+		discard.popup_centered()
+	else:
+		action.call()
+
+func _choose(action: String) -> void:
+	_action = action
+	dialog.file_mode = EditorFileDialog.FILE_MODE_OPEN_FILE if action == "open" else EditorFileDialog.FILE_MODE_SAVE_FILE
+	dialog.filters = PackedStringArray(["*.tscn ; Godot Scene"]) if action == "export" else PackedStringArray(["*.gdui ; UI Studio"])
+	dialog.current_dir = path.get_base_dir() if path != "" else "res://"
+	dialog.current_file = ""
+	if action == "export":
+		dialog.current_file = (path.get_file().get_basename() if path != "" else "view") + ".tscn"
+	dialog.popup_centered_ratio(0.65)
+
+func _file_selected(file: String) -> void:
+	match _action:
+		"open":
+			_open(file)
+		"new":
+			if _write(file, TEMPLATE):
+				_load_text(file, TEMPLATE)
+		"copy":
+			if file == path:
+				save_document()
+			elif _write(file, _disk_text()):
+				_load_text(file, _disk_text())
+		"export":
+			var compiler := Compiler.new()
+			var packed := compiler.pack(code.text)
+			if not packed:
+				_diagnostic(compiler)
+				return
+			var result := ResourceSaver.save(packed, file)
+			if result == OK:
+				EditorInterface.get_resource_filesystem().scan()
+				status.text = "書き出しました　" + file
+			else:
+				status.text = error_string(result)
+
+func open_document(file: String) -> void:
+	if file != path:
+		_guard_switch(func(): _open(file))
+
+func _open(file: String) -> void:
+	var handle := FileAccess.open(file, FileAccess.READ)
+	if not handle:
+		status.text = "読み込みに失敗しました　" + error_string(FileAccess.get_open_error())
+		return
+	_load_text(file, handle.get_as_text())
+
+func _load_text(file: String, source: String) -> void:
+	path = file
+	_crlf = source.contains("\r\n")
+	baseline = source
+	_conflict = false
+	code.text = source.replace("\r\n", "\n")
+	code.clear_undo_history()
+	_selected = -1
+	_refresh()
+	_clear_draft()
+
+func preserve_changes() -> void:
+	if not is_dirty():
+		return
+	if path != "":
+		save_document()
+	if is_dirty():
+		EditorInterface.get_editor_settings().set_project_metadata("ui_studio", "draft",
+			{"path": path, "baseline": baseline, "text": code.text})
+
+func _clear_draft() -> void:
+	EditorInterface.get_editor_settings().set_project_metadata("ui_studio", "draft", {})
+
+func _disk_text() -> String:
+	return code.text.replace("\n", "\r\n") if _crlf else code.text
+
+func is_dirty() -> bool:
+	return _disk_text() != baseline
+
+func save_document() -> void:
+	if path == "":
+		_choose("copy")
+		return
+	if not FileAccess.file_exists(path) or FileAccess.get_file_as_string(path) != baseline:
+		_conflict = true
+		_caption()
+		status.text = "外部で変更されました。別名保存するか、開き直してください。"
+		return
+	var source := _disk_text()
+	if _write(path, source):
+		baseline = source
+		_clear_draft()
+		_refresh()
+
+func _write(file: String, source: String) -> bool:
+	var temporary := file + ".%d.tmp" % Time.get_ticks_usec()
+	var handle := FileAccess.open(temporary, FileAccess.WRITE)
+	if not handle:
+		status.text = error_string(FileAccess.get_open_error())
+		return false
+	var written := handle.store_string(source)
+	handle.close()
+	var result := DirAccess.rename_absolute(temporary, file) if written else ERR_FILE_CANT_WRITE
+	if result != OK:
+		DirAccess.remove_absolute(temporary)
+		status.text = error_string(result)
+		return false
+	EditorInterface.get_resource_filesystem().scan()
+	return true
+
+func _process(delta: float) -> void:
+	if not is_visible_in_tree() or path == "":
+		return
+	_watch_time += delta
+	if _watch_time < 1:
+		return
+	_watch_time = 0
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file:
+		var content := file.get_as_text()
+		if content == baseline:
+			_conflict = false
+		elif not is_dirty():
+			var row := code.get_caret_line()
+			_load_text(path, content)
+			code.set_caret_line(mini(row, code.get_line_count() - 1))
+		else:
+			_conflict = true
+	else:
+		_conflict = true
+	_caption()
+
+func _caption() -> void:
+	title.text = path.get_file() if path != "" else "無題"
+	title.tooltip_text = path
+	if is_dirty():
+		title.text += " *"
+	if _conflict:
+		title.text += "（外部で変更済み）"
+
+func _edited() -> void:
+	_caption()
+	debounce.start()
+
+func _refresh() -> void:
+	debounce.stop()
+	_caption()
+	var compiler := Compiler.new()
+	var root := compiler.build(code.text)
+	_compiled = code.text
+	_compiler = compiler
+	_syncing = true
+	outline.clear()
+	_items.clear()
+	_nodes.clear()
+	_clear_fields()
+	_syncing = false
+	if not root:
+		preview.select(-1)
+		_diagnostic(compiler)
+		status.text += "（プレビューは直前の表示です）"
+		return
+	preview.display(root, compiler.controls)
+	_branch(compiler.doc.root, null)
+	_selected = -1
+	_select(compiler.doc.owners.get(code.get_caret_line(), compiler.doc.root.line), false)
+	status.text = "%d 個のControl" % _nodes.size()
+
+func _diagnostic(compiler: Compiler) -> void:
+	status.text = "%d 行 %d 列　%s" % [compiler.doc.error_line + 1, compiler.doc.error_column + 1, compiler.doc.error]
+
+func _branch(node: Dictionary, parent: TreeItem) -> void:
+	var item := outline.create_item(parent)
+	var caption: String = node.type
+	if node.props.has("text"):
+		caption += "  " + node.props.text.raw
+	item.set_text(0, caption)
+	item.set_tooltip_text(0, caption)
+	item.set_metadata(0, node.line)
+	_items[node.line] = item
+	_nodes[node.line] = node
+	for child in node.children:
+		_branch(child, item)
+
+func _caret_changed() -> void:
+	if not _syncing and _compiler and _compiled == code.text:
+		_select(_compiler.doc.owners.get(code.get_caret_line(), -1), false)
+
+func _tree_selected() -> void:
+	if not _syncing and outline.get_selected():
+		_select(outline.get_selected().get_metadata(0), true)
+
+func _select(line: int, jump: bool) -> void:
+	if _compiled != code.text or not _items.has(line):
+		return
+	_syncing = true
+	_items[line].select(0)
+	outline.scroll_to_item(_items[line])
+	preview.select(line)
+	if jump:
+		code.set_caret_line(line)
+		code.set_caret_column(_nodes[line].indent.length())
+		code.center_viewport_to_caret()
+	if _selected != line:
+		_selected = line
+		_fields(line)
+	_syncing = false
+
+func _clear_fields() -> void:
+	for child in inspector.get_children():
+		inspector.remove_child(child)
+		child.queue_free()
+
+func _fields(line: int) -> void:
+	_clear_fields()
+	var node: Dictionary = _nodes[line]
+	for key: String in node.props:
+		var span: Dictionary = node.props[key]
+		var label := Label.new()
+		label.text = key
+		inspector.add_child(label)
+		var input := LineEdit.new()
+		input.text = span.raw
+		input.tooltip_text = "値を入力して Enter で適用"
+		inspector.add_child(input)
+		input.text_submitted.connect(func(value): _patch_property(line, key, value))
+	var row := HBoxContainer.new()
+	inspector.add_child(row)
+	var key_input := LineEdit.new()
+	key_input.placeholder_text = "プロパティ名"
+	key_input.size_flags_horizontal = SIZE_EXPAND_FILL
+	row.add_child(key_input)
+	var value_input := LineEdit.new()
+	value_input.placeholder_text = "値"
+	value_input.size_flags_horizontal = SIZE_EXPAND_FILL
+	row.add_child(value_input)
+	_button(row, "+", func(): _patch_property(line, key_input.text, value_input.text))
+	value_input.text_submitted.connect(func(value): _patch_property(line, key_input.text, value))
+
+func _patch_property(line: int, key: String, value: String) -> void:
+	if code.text != _compiled or not _nodes.has(line) or not key.is_valid_identifier() or value.strip_edges() == "":
+		return
+	var node: Dictionary = _nodes[line]
+	var row := line
+	var first: int = node.header_end
+	var last := first
+	var replacement := ".%s(%s)" % [key, value]
+	if node.props.has(key):
+		var span: Dictionary = node.props[key]
+		row = span.line
+		first = span.start
+		last = span.end
+		replacement = value
+	var lines := code.text.split("\n")
+	lines[row] = lines[row].left(first) + replacement + lines[row].substr(last)
+	var validator := Compiler.new()
+	var trial := validator.build("\n".join(lines))
+	if not trial:
+		_diagnostic(validator)
+		return
+	trial.free()
+	_replace(row, first, row, last, replacement)
+	_refresh()
+	_select(line, false)
+
+func _replace(from_row: int, from_col: int, to_row: int, to_col: int, replacement: String) -> void:
+	code.begin_complex_operation()
+	code.select(from_row, from_col, to_row, to_col)
+	code.insert_text_at_caret(replacement)
+	code.end_complex_operation()
+
+func _last_line(node: Dictionary) -> int:
+	var last: int = node.line
+	for prop in node.props.values():
+		last = maxi(last, prop.line)
+	for child in node.children:
+		last = maxi(last, _last_line(child))
+	return last
+
+func _add_child_control(type: String) -> void:
+	if code.text != _compiled or not _nodes.has(_selected):
+		return
+	var node: Dictionary = _nodes[_selected]
+	var indent: String = node.body_indent
+	if indent == "":
+		indent = node.indent + ("\t" if "\t" in node.indent else " ".repeat(code.indent_size))
+	var last := _last_line(node)
+	var entry := type
+	if type in ["Text", "Button"]:
+		entry += "(\"%s\")" % type
+	code.begin_complex_operation()
+	if not node.block:
+		_replace(node.line, node.header_end, node.line, node.header_end, ":")
+	var end := code.get_line(last).length()
+	_replace(last, end, last, end, "\n" + indent + entry)
+	code.end_complex_operation()
+	_refresh()
+	_select(last + 1, true)
+
+func _remove_selected() -> void:
+	if code.text != _compiled or not _nodes.has(_selected) or _selected == _compiler.doc.root.line:
+		return
+	var last := _last_line(_nodes[_selected])
+	if last + 1 < code.get_line_count():
+		_replace(_selected, 0, last + 1, 0, "")
+	else:
+		_replace(_selected - 1, code.get_line(_selected - 1).length(), last, code.get_line(last).length(), "")
+	_refresh()
+
+func _move(source: int, target: int, after: bool) -> void:
+	if code.text != _compiled or not _nodes.has(source) or not _nodes.has(target):
+		return
+	var lines := code.text.split("\n")
+	var end := _last_line(_nodes[source]) + 1
+	var dest := _last_line(_nodes[target]) + 1 if after else target
+	if dest >= source and dest <= end:
+		return
+	var start := mini(source, dest)
+	var finish := maxi(end, dest)
+	var moved := lines.slice(source, end)
+	var replacement := PackedStringArray()
+	if dest < source:
+		replacement.append_array(moved)
+		replacement.append_array(lines.slice(dest, source))
+	else:
+		replacement.append_array(lines.slice(end, dest))
+		replacement.append_array(moved)
+	_replace(start, 0, finish - 1, lines[finish - 1].length(), "\n".join(replacement))
+	_refresh()
+	_select(dest if dest < source else dest - moved.size(), true)
+
+func _complete() -> void:
+	for alias in Compiler.ALIASES:
+		code.add_code_completion_option(CodeEdit.KIND_CLASS, alias, alias)
+	for type in ClassDB.get_inheriters_from_class("Control"):
+		if ClassDB.can_instantiate(type) and ClassDB.class_get_api_type(type) == ClassDB.API_CORE:
+			code.add_code_completion_option(CodeEdit.KIND_CLASS, type, type)
+	if _compiler and _compiler.controls.has(_selected) and _compiled == code.text:
+		for info in _compiler.controls[_selected].get_property_list():
+			if info.usage & PROPERTY_USAGE_EDITOR:
+				var key := str(info.name).get_file()
+				if key.is_valid_identifier():
+					code.add_code_completion_option(CodeEdit.KIND_MEMBER, key, key)
+	code.update_code_completion_options(true)
