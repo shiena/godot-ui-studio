@@ -37,9 +37,14 @@ def main(engine):
             '"res://addons/godot_ui_studio/plugin.cfg", "res://addons/studio_tests/plugin.cfg"',
         )
         (project / "project.godot").write_text(settings, encoding="utf-8")
+        (project / "examples/a_screen.gdui").write_text(
+            'VStack:\n    Scene("res://examples/inventory.gdui")\n    StudioTestMeter(amount: 33)\n',
+            encoding="utf-8",
+        )
         run(engine, project, ["--editor", "--import"], "PASS: inspector")
         run(engine, project, ["--script", "tests/test_scene.gd"], "PASS: DSL")
         run(engine, project, ["--quit-after", "5"])
+        run(engine, project, ["--quit-after", "5", "res://examples/a_screen.gdui"])
 
 
 if __name__ == "__main__":
