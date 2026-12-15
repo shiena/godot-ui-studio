@@ -161,7 +161,8 @@ func verify_conversion() -> void:
 			panel.free()
 	check(converter.convert_file("res://examples/demo.tscn") == "" and converter.error.contains("Node"), "Report unsupported nodes")
 	var scene := PackedScene.new()
-	var group := VBoxContainer.new()
+	var group := Control.new()
+	group.name = "Root"
 	var panel := Panel.new()
 	panel.name = "Card"
 	group.add_child(panel)
@@ -172,7 +173,16 @@ func verify_conversion() -> void:
 	panel.remove_theme_stylebox_override("panel")
 	panel.add_to_group("cards", true)
 	scene.pack(group)
-	check(converter.convert_scene(scene) == "" and converter.error.contains("Card") and converter.error.contains("グループ"), "Report unsupported groups")
+	var grouped := converter.convert_scene(scene)
+	check(grouped.contains("cards"), "Convert persistent groups: " + converter.error)
+	var compiler := Compiler.new()
+	var packed := compiler.pack(grouped + "    Timer:\n        wait_time: 2.5\n    Control:\n        full_rect: true\n")
+	check(packed != null, compiler.doc.error)
+	if packed:
+		var result := packed.instantiate()
+		check(result.get_node("Card").is_in_group("cards") and result.get_node("Timer").wait_time == 2.5, "Preserve groups and nonvisual children")
+		check(result.get_node("Control").anchor_right == 1, "Full rect on child controls")
+		result.free()
 	group.free()
 
 func verify_counter(scene: PackedScene) -> void:

@@ -10,7 +10,7 @@ var doc := Document.new()
 var controls := {}
 var _exports: Array[Dictionary] = []
 var _signals: Array[Dictionary] = []
-var _scripts: Dictionary[Control, Script] = {}
+var _scripts: Dictionary[Node, Script] = {}
 
 # The caller owns the returned root. A failed build frees its partial tree.
 func build(source: String, preview := true) -> Control:
@@ -20,7 +20,7 @@ func build(source: String, preview := true) -> Control:
 	doc.parse(source)
 	if not doc.error.is_empty():
 		return null
-	var root := _build_node(doc.root, null, null)
+	var root := _build_node(doc.root, null, null) as Control
 	if doc.error.is_empty():
 		_wire(root, preview)
 	_scripts.clear()
@@ -44,7 +44,7 @@ func pack(source: String) -> PackedScene:
 		return null
 	return packed
 
-func _build_node(node: Dictionary, parent: Control, root: Control) -> Control:
+func _build_node(node: Dictionary, parent: Node, root: Control) -> Node:
 	var type: String = ALIASES.get(node.type, node.type)
 	var custom_path := ""
 	if not ClassDB.class_exists(type):
@@ -56,18 +56,19 @@ func _build_node(node: Dictionary, parent: Control, root: Control) -> Control:
 				type = custom.get_instance_base_type()
 				custom_path = entry.path
 			break
-	if not ClassDB.is_parent_class(type, "Control") or not ClassDB.can_instantiate(type) or not ClassDB.is_class_enabled(type) or ClassDB.class_get_api_type(type) != ClassDB.API_CORE:
-		_error(node.line, "Unknown Control type '%s'." % node.type)
+	var required := "Node" if parent else "Control"
+	if not ClassDB.is_parent_class(type, required) or not ClassDB.can_instantiate(type) or not ClassDB.is_class_enabled(type) or ClassDB.class_get_api_type(type) != ClassDB.API_CORE:
+		_error(node.line, "Unsupported node type '%s'." % node.type)
 		return null
-	var control: Control = ClassDB.instantiate(type)
+	var control: Node = ClassDB.instantiate(type)
 	control.name = node.type
 	if parent:
 		parent.add_child(control, true)
 		control.owner = root
 	else:
 		root = control
-		if node.props.get("full_rect", {}).get("raw", "true") == "true":
-			control.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if control is Control and node.props.get("full_rect", {}).get("raw", "false" if parent else "true") == "true":
+		control.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if node.type == "Spacer":
 		control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		control.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -105,7 +106,7 @@ func _build_node(node: Dictionary, parent: Control, root: Control) -> Control:
 			break
 	return control
 
-func _read_script(control: Control, span: Dictionary, properties: Dictionary) -> void:
+func _read_script(control: Node, span: Dictionary, properties: Dictionary) -> void:
 	var path = _string_value(span.raw)
 	if typeof(path) != TYPE_STRING or not path.begins_with("res://") or not ResourceLoader.exists(path, "Script"):
 		_error(span.line, "Expected a project script path for %s." % control.get_class())
@@ -123,11 +124,22 @@ func _read_script(control: Control, span: Dictionary, properties: Dictionary) ->
 					properties[name] = info
 		script = script.get_base_script()
 
-func _apply(control: Control, root: Control, key: String, span: Dictionary, properties: Dictionary) -> void:
+func _apply(control: Node, root: Control, key: String, span: Dictionary, properties: Dictionary) -> void:
 	var raw: String = span.raw
 	if key == "full_rect":
-		if control != root or raw not in ["true", "false"]:
-			_error(span.line, "full_rect expects a boolean on the root control.")
+		if not control is Control or raw not in ["true", "false"]:
+			_error(span.line, "full_rect expects a boolean on a Control.")
+		return
+	if key == "groups":
+		var groups = data_literal(raw)
+		if not groups is Array:
+			_error(span.line, "Expected a list of group names.")
+			return
+		for group in groups:
+			if not group is String or group.is_empty() or control.is_in_group(group):
+				_error(span.line, "Invalid or duplicate group name.")
+				return
+			control.add_to_group(group, true)
 		return
 	var script: Script = _scripts.get(control)
 	if control.has_signal(key) or (script and script.has_script_signal(key)):
