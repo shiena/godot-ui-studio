@@ -431,6 +431,7 @@ func verify_hover(studio: Studio) -> void:
 	var hints := studio.code.hints
 	var info := hints.help_at("Button().disabled(true)", 0, 12)
 	check("bool" in info and "無効" in info and "false" in info, "Explain property type, default and use")
+	check("テーマの既定値" in hints.help_at("Text().font_size(24)", 0, 9), "Include the native theme fallback on hover")
 	check(not hints.help_at('Text("disabled")', 0, 9), "No hover on ordinary strings")
 
 func verify_zoom(studio: Studio) -> void:
