@@ -37,7 +37,12 @@ func build(source: String, preview := true) -> Control:
 	if not doc.error.is_empty():
 		return null
 	for id in doc.scripts:
+		if not doc.script_users.has(id):
+			continue
 		var block: Dictionary = doc.scripts[id]
+		if not block.indent or block.source.strip_edges().is_empty():
+			_error(block.line, "Expected an indented GDScript body for '%s'." % id)
+			return null
 		var script := Document.compile_script(id, block.source)
 		if not script:
 			_error(block.line, "Cannot compile @script '%s'. See the GDScript error in Output." % id)
@@ -328,8 +333,23 @@ func _block(node: Dictionary, parent: Node, root: Control) -> Node:
 func _is_local(key: String) -> bool:
 	return key.get_slice(".", 0) in _locals
 
+static func common_script_base(refs: Array) -> String:
+	var base := ""
+	for ref in refs:
+		var type: String = ALIASES.get(ref.node_type, ref.node_type)
+		if not ClassDB.is_parent_class(type, "Node") or ClassDB.class_get_api_type(type) != ClassDB.API_CORE:
+			return ""
+		if base.is_empty():
+			base = type
+		while not ClassDB.is_parent_class(type, base):
+			base = ClassDB.get_parent_class(base)
+	return base
+
 func _read_script(control: Node, span: Dictionary, properties: Dictionary) -> void:
 	var path: String = span.raw
+	if path.is_empty():
+		_error(span.line, "Expected a script name or path.")
+		return
 	var script: Script
 	if path.is_valid_identifier():
 		script = _embedded.get(path)

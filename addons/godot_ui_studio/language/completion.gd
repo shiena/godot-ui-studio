@@ -226,6 +226,20 @@ func _node_at_cursor(before: String) -> Dictionary:
 				return node
 	return _owner
 
+# Read the base without compiling unrelated, possibly unfinished scripts.
+func _script_base(block: Dictionary) -> String:
+	for line in block.source.split("\n"):
+		if line.strip_edges().begins_with("@abstract"):
+			return ""
+		var match_base := _match('^extends\\s+("[^"]+"|[A-Za-z_][A-Za-z_0-9]*)', line.strip_edges())
+		if match_base:
+			var base := match_base.get_string(1)
+			if base.begins_with('"'):
+				var parent := _script(base.substr(1, base.length() - 2))
+				return str(parent.get_instance_base_type()) if parent else ""
+			return _global_base(base)
+	return ""
+
 func _embedded_script(id: String) -> GDScript:
 	if not _blocks.has(id):
 		return null
@@ -370,9 +384,16 @@ func _context(before: String, left: String) -> void:
 	if key in ["script", "scene"]:
 		if key == "script" and not _quoted and info:
 			for id in _blocks:
-				var script := _embedded_script(id)
-				if script and not script.is_abstract() and ClassDB.is_parent_class(info.type, script.get_instance_base_type()):
-					_offer(id, CodeEdit.KIND_CLASS, "@script", "extends " + str(script.get_instance_base_type()))
+				var base := _script_base(_blocks[id])
+				if base and ClassDB.is_parent_class(info.type, base):
+					_offer(id, CodeEdit.KIND_CLASS, "@script", "extends " + base)
+			var remaining := _line.substr(end).strip_edges()
+			var empty := start == end and (not remaining or remaining.begins_with(")") or remaining.begins_with("#"))
+			if call and empty and (ClassDB.is_parent_class(current.type, "Node") or Compiler.ALIASES.has(current.type)):
+				var label := "新規 @script を作成"
+				_offer(label, CodeEdit.KIND_CLASS, info.type, "このノードにスクリプトを埋め込みます。")
+				options.back().create_script = current.type
+				options.back().score = 15
 		_paths("Script" if key == "script" else "PackedScene", info.get("type", ""))
 		return
 	if not info:

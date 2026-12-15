@@ -91,11 +91,96 @@ func run() -> void:
 	DirAccess.remove_absolute(tmp)
 	verify_completion(studio)
 	verify_scripts(studio)
+	verify_script_fixes(studio)
 	if failures == 0:
-		print("PASS: script navigation, native completion, synchronization and extraction")
+		print("PASS: script navigation, native completion, synchronization, extraction and quick fixes")
 	studio.free()
 	if failures == 0:
 		print("PASS: inspector, undo, reorder, CRLF, save, reload and conflict detection")
+
+func verify_script_fixes(studio: Studio) -> void:
+	var code := studio.code
+	var editor := EditorInterface.get_script_editor()
+	var source := """VStack:
+    Button("First").script(MyShared) # original
+    HStack:
+        CheckButton:
+            script: MyShared
+"""
+	var file := "res://examples/quick_fixes.gdui"
+	var handle := FileAccess.open(file, FileAccess.WRITE)
+	handle.store_string(source)
+	handle.close()
+	studio._load_text(file, source)
+	check(code._issues.size() == 2 and code.get_line_gutter_icon(1, code._gutter) == code._bulb, "Mark both unresolved script references")
+	check(Studio.Compiler.common_script_base(code._document.script_users.MyShared) == "Button", "Infer shared base")
+	var doc := Studio.Compiler.Document.new()
+	doc.parse("VStack:\n    Text.script(Common)\n    Button.script(Common)\n")
+	check(Studio.Compiler.common_script_base(doc.script_users.Common) == "Control", "Find shared native base across aliases")
+	code._menu_ref = "MyShared"
+	code._prepare_menu()
+	check(code._actions.get_item_index(code.CREATE_EXTERNAL) != -1 and code._actions.get_item_index(code.CREATE_EMBEDDED) != -1, "Right-click to create either kind of script")
+	code._go_to(Vector2i(31, 1))
+	check(code._jump("MyShared") and code._fix_menu.item_count == 2, "Propose fixes instead of jumping to a missing definition")
+	code._fix_menu.hide()
+	code._fix_menu.id_pressed.emit(code.CREATE_EMBEDDED)
+	check(code.text.count('@script("MyShared"):') == 1 and code.text.contains("    extends Button") and not studio._compiler.doc.error, "One embedded declaration for both users")
+	check(editor.get_current_script() and editor.get_current_script().resource_path.ends_with("/MyShared.gd"), "Open newly created embedded script")
+	if editor.get_current_script():
+		editor.close_file(editor.get_current_script().resource_path)
+	code.undo()
+	check(studio._disk_text() == source, "Undo definition without deleting references")
+	var external := "res://examples/my_shared.gd"
+	check(code.suggested_filename("CountButton") == "count_button_2.gd", "Avoid existing script names")
+	check(code.suggested_filename("MyShared") == "my_shared.gd", "Suggest a snake_case path")
+	studio._external_id = "MyShared"
+	studio._create_external(external)
+	check(studio._disk_text() == source.replace("MyShared", JSON.stringify(external)), "Replace only the requested references")
+	check(FileAccess.get_file_as_string(external) == "extends Button\n" and not studio._compiler.doc.error, "Create compatible external GDScript")
+	if editor.get_current_script():
+		check(editor.get_current_script().resource_path == external, "Open the new external file")
+		editor.close_file(external)
+	code.undo()
+	check(studio._disk_text() == source and FileAccess.file_exists(external), "Undo external references as one change and retain the file")
+	DirAccess.remove_absolute(external)
+	for call in ["Text().script() # keep", "Text().script( # keep"]:
+		var empty: String = call + '\n@script("TextScript"):\n    extends Label\n'
+		studio._load_text(file, empty)
+		code.set_caret_column(call.find("script(") + 7)
+		code.request_code_completion(true)
+		var create := -1
+		var choices := code.get_code_completion_options()
+		for i in choices.size():
+			if choices[i].default_value.has("create_script"):
+				create = i
+		check(create >= 0, "Offer creation inside a blank call")
+		if create >= 0:
+			code.set_code_completion_selected_index(create)
+			code.confirm_code_completion(false)
+			check(code.text.begins_with("Text().script(TextScript2) # keep") and code.text.contains('@script("TextScript2"):\n    extends Label'), "Create a unique definition with a native base")
+			if editor.get_current_script():
+				editor.close_file(editor.get_current_script().resource_path)
+			code.undo()
+			check(code.text == empty, "Undo empty-argument completion and definition together")
+	var unused := 'Label.script(Used)\n@script("Draft"):\n    extends Button\n    func unfinished(\n@script("Used"):\n    extends Label\n'
+	studio._load_text(file, unused)
+	check(code._issues.size() == 1 and code._issues[1].unused and studio.status.text.contains("Draft"), "Warn for an unused broken draft")
+	check(code._get_tooltip(Vector2(4, code.get_line_height() * 1.5)).contains("参照されていません"), "Explain the unused marker on hover")
+	var export_path := "user://quick_fixes_%d.tscn" % Time.get_ticks_usec()
+	studio._action = "export"
+	studio._file_selected(export_path)
+	check(studio.status.text.contains("Draft") and not FileAccess.get_file_as_string(export_path).contains("Draft"), "Report unused definitions omitted on export")
+	DirAccess.remove_absolute(export_path)
+	code._gutter_action(1, code._gutter)
+	check(code._fix_menu.item_count == 1 and code._fix_menu.get_item_id(0) == code.REMOVE_UNUSED, "Offer removal only for unused definitions")
+	code._fix_menu.hide()
+	code._fix_menu.id_pressed.emit(code.REMOVE_UNUSED)
+	check(code.text == 'Label.script(Used)\n@script("Used"):\n    extends Label\n', "Remove only the unused declaration")
+	code.undo()
+	check(code.text == unused, "Undo unused script removal")
+	studio._fix_script(code.REMOVE_UNUSED, "Used")
+	check(code.text == unused, "Never remove a used definition from a stale menu")
+	DirAccess.remove_absolute(file)
 
 func verify_scripts(studio: Studio) -> void:
 	var code := studio.code

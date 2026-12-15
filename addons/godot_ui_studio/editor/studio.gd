@@ -13,6 +13,7 @@ const SIZES := [Vector2i(640, 360), Vector2i(360, 640), Vector2i(1280, 720)]
 
 var workspace := ScriptWorkspace.new()
 var _extract_id := ""
+var _external_id := ""
 var code := SourceEdit.new()
 var outline := Outline.new()
 var preview := Preview.new()
@@ -88,6 +89,8 @@ func _ready() -> void:
 	code.caret_changed.connect(_caret_changed)
 	code.edit_script_requested.connect(_edit_script)
 	code.extract_requested.connect(_choose_extraction)
+	code.fix_requested.connect(_fix_script)
+	code.new_script_requested.connect(_complete_new_script)
 	var colors := CodeHighlighter.new()
 	var settings := EditorInterface.get_editor_settings()
 	var palette := "text_editor/theme/highlighting/"
@@ -184,14 +187,17 @@ func _choose(action: String) -> void:
 	dialog.file_mode = EditorFileDialog.FILE_MODE_OPEN_FILE if action == "open" else EditorFileDialog.FILE_MODE_SAVE_FILE
 	if action == "open":
 		dialog.filters = PackedStringArray(["*.gdui,*.tscn ; UI Studio / Godot Scene"])
-	elif action == "extract":
+	elif action in ["extract", "external"]:
 		dialog.filters = PackedStringArray(["*.gd ; GDScript"])
 	elif action == "export":
 		dialog.filters = PackedStringArray(["*.tscn ; Godot Scene"])
 	else:
 		dialog.filters = PackedStringArray(["*.gdui ; UI Studio"])
 	dialog.current_dir = path.get_base_dir() if path != "" else "res://"
-	dialog.current_file = _extract_id.to_snake_case() + ".gd" if action == "extract" else ""
+	dialog.current_file = ""
+	if action in ["extract", "external"]:
+		var id := _extract_id if action == "extract" else _external_id
+		dialog.current_file = code.suggested_filename(id)
 	if action == "export":
 		var stem := path.get_file().get_basename() if path != "" else "view"
 		if FileAccess.file_exists(dialog.current_dir.path_join(stem + ".tscn")):
@@ -220,6 +226,8 @@ func _file_selected(file: String) -> void:
 				_load_text(file, _disk_text())
 		"extract":
 			_extract_script(file)
+		"external":
+			_create_external(file)
 		"export":
 			if file.get_extension().to_lower() != "tscn":
 				status.text = "書き出し先には .tscn ファイルを指定してください。"
@@ -233,6 +241,9 @@ func _file_selected(file: String) -> void:
 			if result == OK:
 				EditorInterface.get_resource_filesystem().scan()
 				status.text = "書き出しました　" + file
+				var unused := compiler.doc.unused_scripts()
+				if unused:
+					status.text += "　未参照のため除外したスクリプト　" + ", ".join(unused)
 			else:
 				status.text = error_string(result)
 
@@ -262,6 +273,7 @@ func _choose_conversion_target(scene_file: String) -> void:
 
 func _load_text(file: String, source: String) -> void:
 	path = file
+	code.source_dir = file.get_base_dir() if file else "res://"
 	_dataset = ""
 	play.set_pressed_no_signal(false)
 	play.text = "操作"
@@ -402,6 +414,9 @@ func _refresh() -> void:
 	_selected = -1
 	_select(compiler.doc.owners.get(code.get_caret_line(), compiler.doc.root.line), false)
 	status.text = "%d 個の要素" % _nodes.size()
+	var unused := compiler.doc.unused_scripts()
+	if unused:
+		status.text += "　未使用のスクリプト　" + ", ".join(unused)
 
 func _diagnostic(compiler: Compiler) -> void:
 	status.text = "%d 行 %d 列　%s" % [compiler.doc.error_line + 1, compiler.doc.error_column + 1, compiler.doc.error]
@@ -449,14 +464,19 @@ func _choose_extraction(id: String) -> void:
 	_extract_id = id
 	_choose("extract")
 
-func _extract_script(file: String) -> void:
-	if not file.begins_with("res://") or file.get_extension() != "gd" or FileAccess.file_exists(file):
+func _new_script_path(file: String) -> bool:
+	if not file.begins_with("res://") or file.simplify_path() != file or file.get_extension() != "gd" or FileAccess.file_exists(file):
 		status.text = "プロジェクト内で未使用の .gd ファイル名を指定してください。"
+		return false
+	return true
+
+func _extract_script(file: String) -> void:
+	if not _new_script_path(file):
 		return
 	var doc := Compiler.Document.new()
 	doc.parse(code.text)
 	var block: Dictionary = doc.scripts.get(_extract_id, {})
-	if doc.error or not block:
+	if doc.error or not block or not block.indent:
 		status.text = "定義を確認してください　" + _extract_id
 		return
 	if not _write(file, block.source):
@@ -471,23 +491,98 @@ func _extract_script(file: String) -> void:
 	_replace(0, 0, last, code.get_line(last).length(), "\n".join(lines))
 	_refresh()
 
+func _fix_script(action: int, id: String) -> void:
+	# Recheck the live source in case a save or reload happened while the menu was open.
+	var doc := Compiler.Document.new()
+	doc.parse(code.text)
+	if doc.error or not id.is_valid_identifier():
+		return
+	if action == SourceEdit.REMOVE_UNUSED:
+		if id not in doc.unused_scripts():
+			return
+		var block: Dictionary = doc.scripts[id]
+		if block.last + 1 < code.get_line_count():
+			_replace(block.line, 0, block.last + 1, 0, "")
+		else:
+			_replace(block.line - 1, code.get_line(block.line - 1).length(), block.last, code.get_line(block.last).length(), "")
+		_refresh()
+		return
+	if doc.scripts.has(id) or not doc.script_users.has(id):
+		return
+	var base := Compiler.common_script_base(doc.script_users[id])
+	if not base:
+		return
+	if action == SourceEdit.CREATE_EMBEDDED:
+		_append_script(id, base)
+	elif action == SourceEdit.CREATE_EXTERNAL:
+		_external_id = id
+		_choose("external")
+
+func _create_external(file: String) -> void:
+	if not _new_script_path(file):
+		return
+	var doc := Compiler.Document.new()
+	doc.parse(code.text)
+	var refs: Array = doc.script_users.get(_external_id, [])
+	var base := Compiler.common_script_base(refs)
+	if doc.error or doc.scripts.has(_external_id) or not base:
+		status.text = "参照が変わりました。作成をやり直してください。"
+		return
+	if not _write(file, "extends %s\n" % base):
+		return
+	var path_literal := JSON.stringify(file)
+	code.begin_complex_operation()
+	for ref in refs:
+		_replace(ref.line, ref.start, ref.line, ref.end, path_literal)
+	code.end_complex_operation()
+	_refresh()
+	_edit_script(path_literal)
+
+func _unused_name(type: String, doc: Compiler.Document) -> String:
+	var stem := type + "Script"
+	var id := stem
+	var suffix := 2
+	while doc.scripts.has(id) or doc.script_users.has(id):
+		id = stem + str(suffix)
+		suffix += 1
+	return id
+
+func _complete_new_script(type: String, pos: Vector2i) -> void:
+	var base: String = Compiler.ALIASES.get(type, type)
+	var lines := code.text.split("\n")
+	var line := lines[pos.y]
+	var close := "" if line.substr(pos.x).strip_edges().begins_with(")") else ")"
+	# Complete the call before parsing so later declarations reserve their names.
+	lines[pos.y] = line.left(pos.x) + "Temporary" + close + line.substr(pos.x)
+	var doc := Compiler.Document.new()
+	doc.parse("\n".join(lines))
+	if doc.error:
+		status.text = "ほかの構文エラーを修正してからスクリプトを作成してください。"
+		return
+	var id := _unused_name(type, doc)
+	_append_script(id, base, pos, id + close)
+
 func _create_script(line: int) -> void:
 	if code.text != _compiled or not _nodes.has(line):
 		return
 	var node: Dictionary = _nodes[line]
 	var base: String = Compiler.ALIASES.get(node.type, node.type)
-	var stem := str(node.type) + "Script"
-	var id := stem
-	var suffix := 2
-	while _compiler.doc.scripts.has(id):
-		id = stem + str(suffix)
-		suffix += 1
+	var id := _unused_name(node.type, _compiler.doc)
+	_append_script(id, base, Vector2i(node.header_end, line), ".script(" + id + ")")
+
+func _append_script(id: String, base: String, position_in_source := Vector2i.ZERO, insertion := "") -> void:
 	var last := code.get_line_count() - 1
 	var end := code.get_line(last).length()
+	var gap := "\n" if end == 0 else "\n\n"
+	var pos := code._cursor()
 	code.begin_complex_operation()
-	_replace(last, end, last, end, '\n\n@script("%s"):\n    extends %s\n' % [id, base])
-	_replace(line, node.header_end, line, node.header_end, ".script(" + id + ")")
+	_replace(last, end, last, end, gap + '@script("%s"):\n    extends %s\n' % [id, base])
+	if insertion:
+		var point := position_in_source
+		_replace(point.y, point.x, point.y, point.x, insertion)
+		pos = point + Vector2i(insertion.length(), 0)
 	code.end_complex_operation()
+	code._go_to(pos, false)
 	_refresh()
 	_edit_script(id)
 

@@ -7,6 +7,7 @@ var sections: Array[Dictionary] = []
 var owners: Dictionary = {}
 var scripts: Dictionary = {}
 var references: Array[Dictionary] = []
+var script_users := {}
 var error := ""
 var error_line := 0
 var error_column := 0
@@ -20,6 +21,7 @@ func parse(source: String) -> void:
 	owners.clear()
 	scripts.clear()
 	references.clear()
+	script_users.clear()
 	error = ""
 	var stack: Array[Dictionary] = []
 	var lines := source.split("\n")
@@ -71,9 +73,6 @@ func parse(source: String) -> void:
 				block.end = span.end - 1
 				scripts[id] = block
 				consumed = block.last
-				if block.source.strip_edges().is_empty() or block.indent.is_empty():
-					_fail("Expected an indented GDScript body for '%s'." % id)
-					return
 				continue
 			sections.append(section)
 			stack.append(section)
@@ -121,6 +120,13 @@ func parse(source: String) -> void:
 	if root.is_empty():
 		_fail("Expected a root control.")
 
+func unused_scripts() -> PackedStringArray:
+	var result := PackedStringArray()
+	for id in scripts:
+		if not script_users.has(id):
+			result.append(id)
+	return result
+
 # Only the outer indent belongs to the DSL. Keep tabs, strings and comments verbatim.
 static func script_block(lines: PackedStringArray, header: int) -> Dictionary:
 	var prefix := ""
@@ -139,8 +145,11 @@ static func script_block(lines: PackedStringArray, header: int) -> Dictionary:
 		var line := lines[i].trim_suffix("\r")
 		if line.strip_edges() and not line.begins_with(prefix):
 			prefix = ""
+			body = lines.slice(header + 1, last + 1)
 			break
 		body.append(line.trim_prefix(prefix))
+	if last == header:
+		prefix = "    "
 	return {"line": header, "last": last, "indent": prefix, "source": "\n".join(body) + "\n"}
 
 static func indent_script(source: String, prefix := "    ") -> String:
@@ -245,7 +254,8 @@ func _property(node: Dictionary, key: String, stops: String) -> void:
 		key = "separation"
 	if key.begins_with("on_"):
 		key = key.trim_prefix("on_")
-	if raw.is_empty() or quoted or depth != 0:
+	# Keep a blank script argument editable. The compiler still rejects it.
+	if (raw.is_empty() and key != "script") or quoted or depth != 0:
 		_fail("Incomplete value for '%s'." % key)
 	elif node.props.has(key):
 		_fail("Duplicate property '%s'." % key)
@@ -255,7 +265,10 @@ func _property(node: Dictionary, key: String, stops: String) -> void:
 			var ref: Dictionary = node.props[key].duplicate()
 			ref.first = _line.left(start).strip_edges(false, true).length()
 			ref.last = _pos
+			ref.node_type = node.type
 			references.append(ref)
+			if raw.is_valid_identifier():
+				script_users.get_or_add(raw, []).append(ref)
 
 func _identifier() -> String:
 	_space()

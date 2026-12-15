@@ -130,11 +130,17 @@ Label:
 		label.free()
 		var extracted := converter.convert_scene(connected)
 		check(extracted.contains("\ttext = str(amount + value) # keep this"), "Preserve original indentation and comments")
-	for invalid in ["Button.script(Missing)", "Button.script(A)\n@script(\"A\"):\n    extends Label", "Label:\n@script(\"A\"):\n    extends Label\n@script(\"A\"):\n    extends Label", "Label:\n@script(\"not valid\"):\n    extends Label", "Label:\n@script(\"Empty\"):"]:
+	for invalid in ["Button.script(Missing)", "Button.script(A)\n@script(\"A\"):\n    extends Label", "Label:\n@script(\"A\"):\n    extends Label\n@script(\"A\"):\n    extends Label", "Label:\n@script(\"not valid\"):\n    extends Label", "Label.script(Empty)\n@script(\"Empty\"):", "Label.script()"]:
 		var bad := compiler.build(invalid)
 		check(not bad and compiler.doc.error != "", "Reject invalid script: " + invalid)
 		if bad:
 			bad.free()
+	var draft := "Label:\n@script(\"Draft\"):\n    extends Label\n    func pending(\n@script(\"Blank\"):\n"
+	var unfinished := compiler.build(draft)
+	check(unfinished != null and compiler.doc.unused_scripts() == PackedStringArray(["Draft", "Blank"]), "Skip unused drafts, including empty bodies")
+	if unfinished:
+		unfinished.free()
+	check(compiler.pack(draft) != null, "Allow exporting UI with unfinished unused definitions")
 	var dynamic := compiler.pack("""@state:
     rows: [1, 2]
 VStack:

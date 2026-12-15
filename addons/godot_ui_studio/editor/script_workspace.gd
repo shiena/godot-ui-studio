@@ -14,6 +14,8 @@ var _reported := {}
 # A real .gd gives Godot's script editor its normal language services and save action.
 # Only the source block, never the cache path, enters an imported or exported scene.
 func edit(file: String, block: Dictionary) -> String:
+	if not block.indent:
+		return "スクリプトのインデントを揃えてから開いてください。"
 	var digest: String = block.source.sha256_text()
 	var path := ""
 	for key in _buffers:
@@ -88,7 +90,11 @@ func sync(studio, path: String) -> void:
 		if active:
 			var clean: bool = not studio.is_dirty()
 			var pos: Vector2i = studio.code._cursor()
-			studio._replace(block.line + 1, 0, block.last, lines[block.last].length(), replacement)
+			if block.line == block.last:
+				var end := lines[block.line].length()
+				studio._replace(block.line, end, block.line, end, "\n" + replacement)
+			else:
+				studio._replace(block.line + 1, 0, block.last, lines[block.last].length(), replacement)
 			if pos.y > block.last:
 				pos.y += replacement.count("\n") + 1 - (block.last - block.line)
 			studio.code._go_to(pos, false)

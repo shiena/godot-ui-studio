@@ -6,6 +6,19 @@ const Document = preload("../language/document.gd")
 
 signal edit_script_requested(reference: String)
 signal extract_requested(id: String)
+signal fix_requested(action: int, id: String)
+signal new_script_requested(node_type: String, position: Vector2i)
+
+const CREATE_EMBEDDED := 7101
+const CREATE_EXTERNAL := 7102
+const REMOVE_UNUSED := 7103
+var source_dir := "res://"
+var _issues := {}
+var _fix_menu := PopupMenu.new()
+var _fix_ref := ""
+var _gutter := -1
+var _bulb: Texture2D
+var _muted_lines := Control.new()
 
 const SCRIPT_MENU := 7000
 const EDIT_SCRIPT := 7001
@@ -34,6 +47,22 @@ func _ready() -> void:
 	text_changed.connect(_index_scripts)
 	text_set.connect(_reset_scripts)
 	caret_changed.connect(_highlight_scripts)
+	_gutter = get_gutter_count()
+	add_gutter()
+	set_gutter_type(_gutter, GUTTER_TYPE_ICON)
+	set_gutter_width(_gutter, roundi(20 * EditorInterface.get_editor_scale()))
+	set_gutter_draw(_gutter, false)
+	gutter_clicked.connect(_gutter_action)
+	_muted_lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_muted_lines)
+	_muted_lines.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_muted_lines.draw.connect(_draw_unused)
+	draw.connect(_muted_lines.queue_redraw)
+	var icon := Image.new()
+	icon.load_svg_from_string('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" width="20" height="20"><path fill="#ffd368" d="M7 14C7 11 4 11 4 7a6 6 0 1 1 12 0c0 4-3 4-3 7Z"/><path stroke="#ffd368" stroke-width="1.6" stroke-linecap="round" d="M7.8 16h4.4M9 18.5h2"/></svg>', EditorInterface.get_editor_scale())
+	_bulb = ImageTexture.create_from_image(icon)
+	add_child(_fix_menu)
+	_fix_menu.id_pressed.connect(func(action): fix_requested.emit(action, _fix_ref))
 	get_menu().about_to_popup.connect(_prepare_menu)
 	_actions.name = "ScriptActions"
 	get_menu().add_child(_actions)
@@ -54,6 +83,9 @@ func _queue_completion() -> void:
 
 func _automatic() -> void:
 	if not has_focus() or get_caret_count() != 1 or has_selection():
+		return
+	if has_redo():
+		_dismiss()
 		return
 	var left := get_line(get_caret_line()).left(get_caret_column())
 	if left.strip_edges().is_empty() or left.ends_with(")") or left.ends_with("]") or left.ends_with("}"):
@@ -116,6 +148,9 @@ func _confirm_code_completion(_replace: bool) -> void:
 		return
 	var entry: Dictionary = get_code_completion_option(index).default_value
 	_dismiss()
+	if entry.has("create_script"):
+		new_script_requested.emit(entry.create_script, _position)
+		return
 	begin_complex_operation()
 	if completion.start != completion.end:
 		select(_position.y, completion.start, _position.y, completion.end)
@@ -136,7 +171,108 @@ func _index_scripts() -> void:
 				set_line_background_color(i, Color.TRANSPARENT)
 		_marked.clear()
 	_document.parse(text)
+	_update_issues()
 	_highlight_scripts()
+
+func _update_issues() -> void:
+	if _gutter < 0:
+		return
+	if _issues:
+		for line in get_line_count():
+			if get_line_gutter_icon(line, _gutter):
+				set_line_gutter_icon(line, _gutter, null)
+				set_line_gutter_clickable(line, _gutter, false)
+		_issues.clear()
+	if not _document.error:
+		for id in _document.script_users:
+			if _document.scripts.has(id):
+				continue
+			for ref in _document.script_users[id]:
+				_issues[ref.line] = {"id": id, "unused": false, "span": ref}
+		for id in _document.unused_scripts():
+			_issues[_document.scripts[id].line] = {"id": id, "unused": true}
+	set_gutter_draw(_gutter, not _issues.is_empty())
+	for line in _issues:
+		var icon := get_theme_icon("StatusWarning", "EditorIcons") if _issues[line].unused else _bulb
+		set_line_gutter_icon(line, _gutter, icon)
+		set_line_gutter_clickable(line, _gutter, true)
+	queue_redraw()
+
+func _draw_unused() -> void:
+	# TextEdit renders its glyphs after our own draw notification.
+	var background := get_theme_stylebox("normal") as StyleBoxFlat
+	var muted := Color(background.bg_color if background else get_theme_color("base_color", "Editor"), 0.46)
+	for line in _issues:
+		if not _issues[line].unused or line >= get_line_count():
+			continue
+		var y := get_rect_at_line_column(line, 0).position.y
+		if y >= 0:
+			var x := get_total_gutter_width() + 3
+			_muted_lines.draw_rect(Rect2(x, y, maxf(size.x - x - 8, 0), get_line_height()), muted)
+
+func _draw() -> void:
+	if not _issues:
+		return
+	var red := get_theme_color("error_color", "Editor")
+	for line in _issues:
+		if _issues[line].unused or line < get_first_visible_line() or line > get_last_full_visible_line() + 1 or line >= get_line_count():
+			continue
+		var ref: Dictionary = _issues[line].span
+		for column in range(ref.start, mini(ref.end, get_line(line).length())):
+			# In Godot 4.8 this rectangle is for the glyph before the caret.
+			var rect := get_rect_at_line_column(line, column + 1)
+			if rect.position.x < get_total_gutter_width() or rect.size.x < 0:
+				continue
+			var p := Vector2(rect.position.x, rect.end.y - 2)
+			draw_line(p, p + Vector2(rect.size.x, 0), red, 2.0)
+
+func _get_tooltip(at_position: Vector2) -> String:
+	var line := get_line_column_at_pos(Vector2(maxf(at_position.x, get_total_gutter_width() + 8), at_position.y), false).y
+	if _issues.has(line):
+		var issue: Dictionary = _issues[line]
+		if issue.unused:
+			return "このスクリプトは参照されていません。シーンへの書き出し時に除外されます。"
+		return "「%s」は未定義です。電球をクリックするか Ctrl+. で作成できます。" % issue.id
+	return ""
+
+func _gutter_action(line: int, gutter: int) -> void:
+	if gutter == _gutter and _issues.has(line):
+		_show_fixes(_issues[line].id, line)
+
+func suggested_filename(id: String) -> String:
+	var stem := id.to_snake_case()
+	var file := stem + ".gd"
+	var suffix := 2
+	while FileAccess.file_exists(source_dir.path_join(file)):
+		file = "%s_%d.gd" % [stem, suffix]
+		suffix += 1
+	return file
+
+func _add_fixes(menu: PopupMenu, id: String) -> void:
+	if not id.is_valid_identifier() or _document.error:
+		return
+	if _document.scripts.has(id) and not _document.script_users.has(id):
+		menu.add_item("未使用の @script「%s」を削除" % id, REMOVE_UNUSED)
+	elif _document.script_users.has(id) and not _document.scripts.has(id):
+		var base := Completion.Compiler.common_script_base(_document.script_users[id])
+		if base:
+			menu.add_item('@script("%s") を作成  ·  %s' % [id, base], CREATE_EMBEDDED)
+			menu.add_item("外部スクリプト %s を作成…" % suggested_filename(id), CREATE_EXTERNAL)
+
+func _show_fixes(id: String, line: int) -> bool:
+	_fix_menu.clear()
+	_add_fixes(_fix_menu, id)
+	if not _fix_menu.item_count:
+		return false
+	_dismiss()
+	_fix_ref = id
+	var rect := get_rect_at_line_column(line, 0)
+	var offset := Vector2i(get_total_gutter_width() + 6, maxi(rect.end.y, get_line_height()))
+	_fix_menu.reset_size()
+	_fix_menu.position = Vector2i(get_screen_position()) + offset
+	_fix_menu.popup()
+	_fix_menu.set_focused_item(0)
+	return true
 
 func _reference(pos: Vector2i) -> String:
 	for ref in _document.references:
@@ -178,7 +314,7 @@ func _go_to(pos: Vector2i, focus := true) -> void:
 		center_viewport_to_caret()
 		grab_focus()
 
-func _jump(ref: String) -> bool:
+func _jump(ref: String, line := get_caret_line()) -> bool:
 	if _document.scripts.has(ref):
 		var block: Dictionary = _document.scripts[ref]
 		_history.append(_cursor())
@@ -187,7 +323,7 @@ func _jump(ref: String) -> bool:
 	if ref.begins_with('"'):
 		edit_script_requested.emit(ref)
 		return true
-	return false
+	return _show_fixes(ref, line)
 
 func _back() -> bool:
 	if _history.is_empty():
@@ -198,7 +334,15 @@ func _back() -> bool:
 func _input(event: InputEvent) -> void:
 	if not has_focus() or not event is InputEventKey or not event.pressed or event.echo:
 		return
-	if event.keycode == KEY_F12 and _jump(_reference(_cursor())):
+	if event.keycode == KEY_PERIOD and event.is_command_or_control_pressed():
+		var id := _reference(_cursor())
+		if not id:
+			id = _definition(_cursor(), true)
+		if not id and _issues.has(get_caret_line()):
+			id = _issues[get_caret_line()].id
+		if _show_fixes(id, get_caret_line()):
+			get_viewport().set_input_as_handled()
+	elif event.keycode == KEY_F12 and _jump(_reference(_cursor())):
 		get_viewport().set_input_as_handled()
 	elif event.keycode == KEY_LEFT and event.alt_pressed and _back():
 		get_viewport().set_input_as_handled()
@@ -207,7 +351,7 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		var pos := get_line_column_at_pos(event.position, false)
 		if event.button_index == MOUSE_BUTTON_LEFT and event.is_command_or_control_pressed():
-			if _jump(_reference(pos)):
+			if _jump(_reference(pos), pos.y):
 				accept_event()
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
 			_menu_ref = _reference(pos)
@@ -230,6 +374,7 @@ func _prepare_menu() -> void:
 		_actions.add_item("外部スクリプトに保存…", EXTRACT_SCRIPT)
 	elif _menu_ref.begins_with('"'):
 		_actions.add_item("スクリプトを開く", EDIT_SCRIPT)
+	_add_fixes(_actions, _menu_ref)
 	if _history:
 		_actions.add_item("前の位置に戻る", GO_BACK)
 	if _actions.item_count:
@@ -237,6 +382,8 @@ func _prepare_menu() -> void:
 
 func _menu_command(id: int) -> void:
 	match id:
+		CREATE_EMBEDDED, CREATE_EXTERNAL, REMOVE_UNUSED:
+			fix_requested.emit(id, _menu_ref)
 		EDIT_SCRIPT:
 			edit_script_requested.emit(_menu_ref)
 		EXTRACT_SCRIPT:
