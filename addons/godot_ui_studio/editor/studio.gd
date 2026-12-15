@@ -9,7 +9,7 @@ const Compiler = preload("../language/compiler.gd")
 const SceneConverter = preload("../language/scene_converter.gd")
 const Outline = preload("outline.gd")
 const Preview = preload("preview.gd")
-const SAMPLE := "res://examples/main_menu.gdui"
+const SAMPLE := "res://examples/photo_mode.gdui"
 const TEMPLATE := "VStack(spacing: 12):\n    Text(\"Hello, Godot\").font_size(24)\n"
 const SIZES := [Vector2i(640, 360), Vector2i(360, 640), Vector2i(1280, 720)]
 
@@ -261,6 +261,7 @@ func _ready() -> void:
 	if _buffers:
 		status.text = _ui("未保存の編集を復元しました。", "Restored unsaved edits.")
 	elif FileAccess.file_exists(SAMPLE):
+		preview.viewport.size = Vector2i(1280, 720)
 		_open(SAMPLE)
 	else:
 		_new_tab("", TEMPLATE)

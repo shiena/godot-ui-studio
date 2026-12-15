@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="210" height="92" viewBox="0 0 210 92">
+<defs>
+  <path id="wing" d="M0 0q13 0 19 7Q29-2 41 0 25 3 20 11l-3-1Q11 4 0 0"/>
+</defs>
+<g fill="#482940">
+  <use xlink:href="#wing" transform="translate(10 38) rotate(8) scale(.62)"/>
+  <use xlink:href="#wing" transform="translate(50 27) rotate(-12) scale(.86)"/>
+  <use xlink:href="#wing" transform="translate(76 55) rotate(-5) scale(.46)"/>
+  <use xlink:href="#wing" transform="translate(113 34) rotate(13) scale(.67)"/>
+  <use xlink:href="#wing" transform="translate(148 10) rotate(-13) scale(.48)"/>
+  <use xlink:href="#wing" transform="translate(162 42) rotate(-3) scale(.32)"/>
+</g>
+</svg>

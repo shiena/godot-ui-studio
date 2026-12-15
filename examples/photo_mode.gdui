@@ -1,0 +1,191 @@
+@state:
+    title: "Photo mode"
+    brand: "Overlook"
+    panel_width: 416
+    sun_height: 52
+    cloud_position: 34
+    show_birds: true
+    show_grid: false
+    cinema_bars: false
+
+Control.name("Overlook"):
+    Control.name("Landscape"):
+        full_rect: true
+        offset_left: bind(panel_width)
+        clip_contents: true
+        Image.full_rect(true):
+            texture: "res://examples/overlook/sky.svg"
+            expand_mode: ignore_size
+
+        # Map slider values to the sky.
+        Control.name("Horizon"):
+            anchor_left: 0.41
+            offset_top: 365
+            scale: Vector2(1, -2.6)
+            Control.name("Elevation").offset_top(bind(sun_height)):
+                Node2D.scale(Vector2(1, -0.3846154)):
+                    Image.texture("res://examples/overlook/sun.svg").position(Vector2(-230, -230))
+        Node2D.position(Vector2(-440, 0)).scale(Vector2(4.4, 1)):
+            Control.name("Drift").offset_left(bind(cloud_position)):
+                Image.texture("res://examples/overlook/clouds.svg").scale(Vector2(0.2272727, 1))
+
+        Image.full_rect(true):
+            texture: "res://examples/overlook/ridge.svg"
+            expand_mode: ignore_size
+        Image.name("Flock"):
+            texture: "res://examples/overlook/birds.svg"
+            position: Vector2(82, 140)
+            visible: bind(show_birds)
+        Image.name("Guides").full_rect(true):
+            expand_mode: ignore_size
+            texture: "res://examples/overlook/grid.svg"
+            visible: bind(show_grid)
+        Image.name("Letterbox").full_rect(true):
+            expand_mode: ignore_size
+            texture: "res://examples/overlook/bars.svg"
+            visible: bind(cinema_bars)
+
+    ColorRect.name("Sidebar"):
+        color: "#152134"
+        anchor_bottom: 1
+        offset_right: bind(panel_width)
+    Padding.name("Settings"):
+        anchor_bottom: 1
+        offset_right: bind(panel_width)
+        margin_left: 32
+        margin_right: 32
+        margin_top: 34
+        margin_bottom: 34
+        VStack(spacing: 0):
+            HStack(spacing: 12):
+                Image.texture("res://examples/overlook/mark.svg")
+                Text(bind(brand)).font_size(24).font_color("#ffbe83")
+            Control.custom_minimum_size(Vector2(0, 14))
+            Text(bind(title)):
+                font_size: 46
+                font_color: "#fff5e8"
+                outline_size: 1
+                font_outline_color: "#fff5e8"
+            Spacer().custom_minimum_size(Vector2(0, 20))
+            HStack(spacing: 12):
+                Image.texture("res://examples/overlook/angle.svg").stretch_mode(keep_centered)
+                Text("Sun height").font_size(21)
+                Spacer()
+                HStack(spacing: 3):
+                    Text(bind(sun_height)).font_size(22).font_color("#ffbe83")
+                    Text("%").font_size(19).font_color("#ffbe83")
+            HSlider.name("SunHeight"):
+                custom_minimum_size: Vector2(0, 52)
+                step: 0.5
+                value: bind(sun_height)
+                slider: resource("track")
+                grabber_area: resource("fill")
+                grabber_area_highlight: resource("fill")
+                grabber: "res://examples/overlook/knob.svg"
+                grabber_highlight: "res://examples/overlook/knob_hover.svg"
+
+            Spacer().custom_minimum_size(Vector2(0, 12))
+            HStack(spacing: 12):
+                Image.texture("res://examples/overlook/wind.svg").stretch_mode(keep_centered)
+                Text("Cloud position").font_size(21)
+                Spacer()
+                HStack(spacing: 3):
+                    Text(bind(cloud_position)).font_size(22).font_color("#ffbe83")
+                    Text("%").font_size(19).font_color("#ffbe83")
+            HSlider.name("CloudPosition"):
+                custom_minimum_size: Vector2(0, 52)
+                step: 0.5
+                value: bind(cloud_position)
+                slider: resource("track")
+                grabber_area: resource("fill")
+                grabber_area_highlight: resource("fill")
+                grabber: "res://examples/overlook/knob.svg"
+                grabber_highlight: "res://examples/overlook/knob_hover.svg"
+
+            Spacer()
+            ColorRect.color("#36455a").custom_minimum_size(Vector2(0, 1))
+            Spacer()
+            HStack(spacing: 12):
+                custom_minimum_size: Vector2(0, 58)
+                Image.texture("res://examples/overlook/feather.svg").stretch_mode(keep_centered)
+                CheckButton("Birds"):
+                    name: "Birds"
+                    size_flags_horizontal: 3
+                    button_pressed: bind(show_birds)
+                    font_size: 21
+                    checked: "res://examples/overlook/on.svg"
+                    unchecked: "res://examples/overlook/off.svg"
+                    normal: resource("plain")
+                    theme_override_styles/pressed: resource("plain")
+                    hover: resource("plain")
+                    hover_pressed: resource("plain")
+                    font_pressed_color: "#fff5e8"
+                    font_hover_color: "#ffbe83"
+                    font_hover_pressed_color: "#ffbe83"
+            HStack(spacing: 12):
+                custom_minimum_size: Vector2(0, 58)
+                Image.texture("res://examples/overlook/thirds.svg").stretch_mode(keep_centered)
+                CheckButton("Rule of thirds"):
+                    name: "Grid"
+                    size_flags_horizontal: 3
+                    button_pressed: bind(show_grid)
+                    font_size: 21
+                    checked: "res://examples/overlook/on.svg"
+                    unchecked: "res://examples/overlook/off.svg"
+                    normal: resource("plain")
+                    theme_override_styles/pressed: resource("plain")
+                    hover: resource("plain")
+                    hover_pressed: resource("plain")
+                    font_pressed_color: "#fff5e8"
+                    font_hover_color: "#ffbe83"
+                    font_hover_pressed_color: "#ffbe83"
+            HStack(spacing: 12):
+                custom_minimum_size: Vector2(0, 58)
+                Image.texture("res://examples/overlook/film.svg").stretch_mode(keep_centered)
+                CheckButton("Cinema bars"):
+                    name: "Cinema"
+                    size_flags_horizontal: 3
+                    button_pressed: bind(cinema_bars)
+                    font_size: 21
+                    checked: "res://examples/overlook/on.svg"
+                    unchecked: "res://examples/overlook/off.svg"
+                    normal: resource("plain")
+                    theme_override_styles/pressed: resource("plain")
+                    hover: resource("plain")
+                    hover_pressed: resource("plain")
+                    font_pressed_color: "#fff5e8"
+                    font_hover_color: "#ffbe83"
+                    font_hover_pressed_color: "#ffbe83"
+
+@resource("track", type: "StyleBoxFlat"):
+    bg_color: "#40516a"
+    content_margin_top: 3
+    content_margin_bottom: 3
+    corner_radius_top_left: 3
+    corner_radius_top_right: 3
+    corner_radius_bottom_left: 3
+    corner_radius_bottom_right: 3
+
+@resource("fill", type: "StyleBoxFlat"):
+    bg_color: "#ffb575"
+    content_margin_top: 3
+    content_margin_bottom: 3
+    corner_radius_top_left: 3
+    corner_radius_top_right: 3
+    corner_radius_bottom_left: 3
+    corner_radius_bottom_right: 3
+
+@resource("plain", type: "StyleBoxEmpty"):
+
+@preview("Dusk"):
+    panel_width: 488
+    sun_height: 6
+    cloud_position: 85
+    cinema_bars: true
+
+@preview("Composition"):
+    panel_width: 400
+    sun_height: 82
+    cloud_position: 14
+    show_grid: true
+    show_birds: false

@@ -20,6 +20,7 @@ func _verify_project_paths() -> void:
 func run() -> void:
 	var studio := Studio.new()
 	add_child(studio)
+	check(studio.path == Studio.SAMPLE and studio.preview.viewport.size == Vector2i(1280, 720) and studio.preview._root != null, "Open the photo mode demo on startup")
 	var packed := Studio.Compiler.new().pack("""Label:
     script: "res://tests/meter.gd"
     amount: 12
@@ -119,6 +120,7 @@ func run() -> void:
 	verify_snippet_completion(studio)
 	verify_asset_fields(studio)
 	verify_display_modes(studio)
+	verify_photo_mode(studio)
 	verify_completion(studio)
 	verify_scripts(studio)
 	verify_script_fixes(studio)
@@ -438,6 +440,7 @@ func verify_hover(studio: Studio) -> void:
 
 func verify_zoom(studio: Studio) -> void:
 	var view := studio.preview
+	view.viewport.size = Vector2i(640, 360)
 	view.size = Vector2(640, 360)
 	var p := Vector2(173, 90)
 	var anchor := view.canvas_point(p)
@@ -743,3 +746,34 @@ func verify_display_modes(studio: Studio) -> void:
 	check(studio.view_buttons.filter(func(button): return button.button_pressed) == [studio.view_buttons[1]], "Highlight only the active view")
 	edit.undo()
 	check(edit.text == 'Text("Before")' and studio.code == edit, "Keep source and undo history during layout switches")
+
+func verify_photo_mode(studio: Studio) -> void:
+	var source := FileAccess.get_file_as_string("res://examples/photo_mode.gdui").replace("\r\n", "\n")
+	studio.preview.viewport.size = Vector2i(1280, 720)
+	studio._load_text("res://examples/photo_mode.gdui", source)
+	check(studio.preview._root and not studio._compiler.doc.error, "Open Overlook")
+	if not studio._nodes:
+		return
+	for width in [416, 576, 400, 488]:
+		var next := source.replace("panel_width: 416", "panel_width: " + str(width))
+		studio.code.text = next
+		studio._refresh()
+		var root := studio.preview._root
+		check(root.get_node("Settings").offset_right == width and root.get_node("Landscape").offset_left == width, "Connect both sides of the photo mode split")
+	var anchor := "            Spacer().custom_minimum_size(Vector2(0, 20))"
+	var initial_count := studio._nodes.size()
+	var lines := ['            Text("Alpine Lake")', '            Button("Save shot")']
+	for count in [1, 2, 1, 0]:
+		studio.code.text = source.replace(anchor, "\n".join(lines.slice(0, count) + [anchor]))
+		studio._refresh()
+		check(studio._nodes.size() == initial_count + count, "Update the hierarchy when adding and removing controls")
+		var settings := studio.preview._root.get_node("Settings").get_child(0)
+		check((settings.get_child(3) is Label) == (count > 0), "Show or remove the photo caption")
+		check((settings.get_child(4) is Button) == (count == 2), "Show or remove the photo button")
+	var slider: HSlider = studio.preview._root.find_child("SunHeight", true, false)
+	slider.value = 8
+	check(studio.preview._root.find_child("Elevation", true, false).offset_top == 8, "Sun height controls the scene")
+	var birds: CheckButton = studio.preview._root.find_child("Birds", true, false)
+	birds.button_pressed = false
+	check(not studio.preview._root.get_node("Landscape/Flock").visible, "Hide the flock with its switch")
+	studio._load_text("", "Label:")

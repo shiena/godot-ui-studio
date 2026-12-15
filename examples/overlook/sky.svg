@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="864" height="720" viewBox="0 0 864 720">
+<defs>
+  <linearGradient id="sky" x2="0" y2="1">
+    <stop stop-color="#493960"/>
+    <stop offset=".21" stop-color="#c96475"/>
+    <stop offset=".39" stop-color="#ff9562"/>
+    <stop offset=".58" stop-color="#ffdc87"/>
+    <stop offset="1" stop-color="#dc8772"/>
+  </linearGradient>
+  <radialGradient id="horizon">
+    <stop stop-color="#ffe68a"/>
+    <stop offset="1" stop-color="#ffc86f" stop-opacity="0"/>
+  </radialGradient>
+</defs>
+<rect width="864" height="720" fill="url(#sky)"/>
+<ellipse cx="342" cy="342" rx="450" ry="237" fill="url(#horizon)"/>
+<path fill="#ffe8c9" opacity=".76" d="M90 59h2v2h-2zm132 29h2v2h-2zm-61 59h1v1h-1zm200-89h2v2h-2zm-36-34h1v1h-1zm425 128h2v2h-2zM585 49h2v2h-2zm78 54h1v1h-1zM819 40h2v2h-2zM479 90h1v1h-1zM31 105h2v2h-2zM261 15h1v1h-1z"/>
+<path fill="#ffce9e" opacity=".45" d="m0 228 153 3-153 1zm864-29-196 5 196 1zM500 295l165-3 68 3zM75 285l186-3-32 3z"/>
+</svg>

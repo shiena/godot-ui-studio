@@ -1,0 +1,13 @@
+[remap]
+
+importer="godot_ui_studio.scene"
+type="PackedScene"
+uid="uid://de7d25xorknhd"
+path="res://.godot/imported/photo_mode.gdui-562dc75c21a4bfedbef6297ba0951479.scn"
+
+[deps]
+
+source_file="res://examples/photo_mode.gdui"
+dest_files=["res://.godot/imported/photo_mode.gdui-562dc75c21a4bfedbef6297ba0951479.scn"]
+
+[params]

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="460" height="460" viewBox="0 0 460 460">
+<defs>
+  <radialGradient id="halo">
+    <stop offset=".23" stop-color="#fff2a2" stop-opacity=".95"/>
+    <stop offset=".38" stop-color="#ffd06a" stop-opacity=".52"/>
+    <stop offset=".62" stop-color="#ff9b4d" stop-opacity=".23"/>
+    <stop offset="1" stop-color="#ff9f43" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="disc" x2="0" y2="1">
+    <stop stop-color="#fffde2"/><stop offset="1" stop-color="#ffed9f"/>
+  </linearGradient>
+</defs>
+<circle cx="230" cy="230" r="230" fill="url(#halo)"/>
+<circle cx="230" cy="230" r="82" fill="url(#disc)"/>
+</svg>
