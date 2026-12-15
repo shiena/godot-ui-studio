@@ -4,16 +4,20 @@
 
 Godot UI Studio is a Godot 4.8 editor add-on for building interfaces in a declarative text format (`.gdui`). Select a control in the live preview and edit its properties to update the source. Godot imports each file as a standard `PackedScene` that you can instance in your game.
 
-## Try the counter
+[![Godot UI Studio showing the photo mode example in the live preview](https://i.ytimg.com/vi/cgibcMWW18A/maxresdefault.jpg)](https://youtu.be/cgibcMWW18A)
 
-1. Open [project.godot](project.godot) in Godot 4.8.
-2. Select **UI Studio** at the top of the editor. The counter example opens.
-3. Click the **UI Studio** heading in the preview. The editor selects the label in the hierarchy and moves the caret to its source line.
-4. In **プロパティ** (Properties), change `font_size` from `32` to `48` and press Enter. The number changes in the source and the heading grows in the preview.
-5. Click **保存** (Save).
-6. Press F5 to run the project. Click **Count up**. The button changes to **Count again**, and the counter increases by one with each click.
+[▶ Watch the 49-second demo on YouTube](https://youtu.be/cgibcMWW18A)
 
-To use the add-on in another project, copy `addons/godot_ui_studio` into that project's `addons` folder. Enable **Godot UI Studio** under **Project Settings > Plugins**. In **UI Studio**, click **新規** (New) to create a source file.
+## Try the live preview
+
+1. Open [project.godot](project.godot) in Godot 4.8 and select **UI Studio**. The [Overlook photo mode demo](examples/photo_mode.gdui) opens at 1280 × 720.
+2. In `@state`, change `sun_height` from `52` to `8` and `panel_width` from `416` to `576`. Watch the sun set and the settings panel expand. Edit `title` to rename the heading.
+3. Add `Text("Alpine Lake")` as a sibling just below the title in the settings stack. Add `Button("Save shot")` below the label, then delete both lines one at a time. The preview updates as you type.
+4. Choose **Interact** to try the sliders, birds, grid and cinema bars. **Stop** restores the state from the source. Press F5 to run the demo.
+
+Use **Code**, **Split** and **Preview** on the toolbar to switch views without losing the caret or undo history. The [counter example](examples/main_menu.gdui) is still available under **Open**.
+
+To use the add-on in another project, copy `addons/godot_ui_studio` into that project's `addons` folder. Enable **Godot UI Studio** under **Project Settings > Plugins**. In **UI Studio**, click **New** to create a source file.
 
 ## Write a UI
 
@@ -77,7 +81,7 @@ VStack:
         text = str(count)
 ```
 
-To create a script, select a node and click **スクリプトを埋め込む** (Embed script). Click the script icon in the hierarchy to edit the body without the outer indentation and use Godot’s GDScript completion. Save the script to update its block. If the UI has other unsaved edits, save the `.gdui` file as well.
+To create a script, select a node and click **Embed Script**. Click the script icon in the hierarchy to edit the body without the outer indentation and use Godot’s GDScript completion. Save the script to update its block. If the UI has other unsaved edits, save the `.gdui` file as well.
 
 - For an undefined name in `.script(CountButton)`, press **Ctrl+.** or click the light bulb to create a local `@script` or a new `.gd` file. **F12**, **Ctrl+click**, and the right-click menu offer the same actions. UI Studio infers the nearest common base class from all nodes that use that name. In an empty `.script()`, select **新規 @script を作成** to generate a name and definition.
 - A yellow warning marks an unused definition. Its GDScript body can remain unfinished while the rest of the UI previews and exports. The export message lists omitted scripts. Press **Ctrl+.** on the definition to remove it, or leave it in the source. **Ctrl+Z** undoes each change to the source. Files created on disk remain in place.
@@ -118,7 +122,7 @@ Use `Scene("res://…")` for a child scene and `Placeholder("res://…")` to def
 
 ## Preview dynamic UI
 
-Open [inventory.gdui](examples/inventory.gdui). Choose **Full inventory** above the preview, click **操作** (Interact), move the HP slider and toggle **Show items**. Click **停止** (Stop) to restore the selected dataset. In edit mode, click any row to select its template in the source.
+Open [inventory.gdui](examples/inventory.gdui). Choose **Full inventory** above the preview, click **Interact**, move the HP slider and toggle **Show items**. Click **Stop** to restore the selected dataset. In edit mode, click any row to select its template in the source.
 
 ```text
 @state:
@@ -192,20 +196,20 @@ Open **⋯** above the preview to see actual and minimum sizes and distances to 
 | --- | --- |
 | Click a source line, a hierarchy item, or a control in the preview | Select the same element in all three views and show its properties. |
 | Edit a property value and press Enter | Replace that value in the source while preserving surrounding comments, whitespace, and line endings. |
-| Click **子を追加** (Add child) or **削除** (Delete) | Add a child to the selection or delete the selected subtree. |
+| Click **Add Child** or **Delete** | Add a child to the selection or delete the selected subtree. |
 | Drag an item above or below a sibling in the hierarchy | Move the item and its children together. |
 | Press Ctrl+Z in the source editor | Undo a text edit, property change, or hierarchy edit. |
 | Choose a resolution above the preview | Inspect the layout in a landscape or portrait viewport. |
 | Right-click a `.gdui` file in the FileSystem dock and select **UI Studio で開く** (Open in UI Studio) | Open the source for editing. |
-| Click **シーンを書き出す** (Export scene) | Save a separate `.tscn` scene from the current source. |
+| Click **Export Scene** | Save a separate `.tscn` scene from the current source. |
 
-If the source contains an error, the editor shows its location and cause below the panes and keeps the last valid preview. With UI Studio visible, it reloads changes you save in an external editor. If both editors have changes, use **別名保存** (Save as) to keep your local edits.
+If the source contains an error, the editor shows its location and cause below the panes and keeps the last valid preview. With UI Studio visible, it reloads changes you save in an external editor. If both editors have changes, use **Save As** to keep your local edits.
 
 The exported scene includes signal connections and references to external resources. When moving it to another project, copy the scripts and themes it references. Keep the `.gdui` file for further edits in UI Studio.
 
 ## Convert an existing UI scene
 
-1. In **UI Studio**, click **開く** (Open) and choose a `.tscn` file in your project. Try the [example panel](examples/panel.tscn).
+1. In **UI Studio**, click **Open** and choose a `.tscn` file in your project. Try the [example panel](examples/panel.tscn).
 2. Confirm the destination `.gdui` filename and click **Save**. UI Studio opens the generated source.
 
 You can also right-click a `.tscn` file in the FileSystem dock and select **.gdui に変換** (Convert to .gdui). Conversion reads the original scene and writes a separate source file. The root must be a Control. Supported data includes groups, scene references, placeholders, compatible exported properties, shared built-in resources and persistent signal connections. Additional property types include rectangles, numeric vectors, transforms, JSON-compatible arrays and dictionaries, and packed numeric and string arrays.
