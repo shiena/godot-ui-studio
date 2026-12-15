@@ -97,10 +97,27 @@ func _apply(control: Control, root: Control, key: String, span: Dictionary, prop
 		_scripts[control] = script
 		return
 	if control.has_signal(key):
-		if raw.is_valid_identifier():
-			_signals.append({"control": control, "signal": key, "method": raw, "line": span.line})
-		else:
-			_error(span.line, "Expected a method name for signal '%s'." % key)
+		var entries = raw if raw.is_valid_identifier() else data_literal(raw)
+		if not entries is Array:
+			entries = [entries]
+		if entries.is_empty():
+			_error(span.line, "Expected a handler for signal '%s'." % key)
+		for item in entries:
+			var spec: Dictionary = item if item is Dictionary else {"method": item}
+			var method = spec.get("method")
+			var target = spec.get("target", ".")
+			var binds = spec.get("bind", [])
+			var skip = spec.get("unbind", 0)
+			var flags = spec.get("flags", 0)
+			for option in spec:
+				if option not in ["method", "target", "bind", "unbind", "flags"]:
+					_error(span.line, "Unknown connection option '%s'." % option)
+					return
+			if not method is String or not method.is_valid_identifier() or not target is String or target.is_empty() or not binds is Array or not skip is int or skip < 0 or not flags is int or flags < 0 or flags & ~15:
+				_error(span.line, "Invalid connection for '%s'." % key)
+				return
+			_signals.append({"control": control, "signal": key, "method": method, "line": span.line,
+				"target": target, "bind": binds, "unbind": skip, "flags": flags | Object.CONNECT_PERSIST})
 		return
 	var path := key
 	if key == "name":
@@ -187,23 +204,63 @@ func _value(raw: String, info: Dictionary) -> Variant:
 							return resource
 	return null
 
+# Accept only JSON data. Preserve integer literals for typed handlers and properties.
+static func data_literal(raw: String) -> Variant:
+	var json := JSON.new()
+	if json.parse(raw) != OK:
+		return null
+	if not raw.begins_with("{") and not raw.begins_with("["):
+		return raw.to_int() if raw.is_valid_int() else json.data
+	return str_to_var(raw)
+
+static func encode_data(value: Variant) -> String:
+	if value is Array or value is Dictionary:
+		var parts := PackedStringArray()
+		for key in value:
+			var entry := encode_data(value[key] if value is Dictionary else key)
+			if entry.is_empty():
+				return ""
+			if value is Dictionary:
+				if not key is String and not key is StringName:
+					return ""
+				entry = JSON.stringify(key) + ": " + entry
+			parts.append(entry)
+		return ("{" + ", ".join(parts) + "}") if value is Dictionary else ("[" + ", ".join(parts) + "]")
+	if typeof(value) in [TYPE_BOOL, TYPE_STRING, TYPE_INT, TYPE_NIL]:
+		return JSON.stringify(value)
+	if value is float and is_finite(value):
+		return var_to_str(value)
+	return ""
+
 func _wire(root: Control, preview: bool) -> void:
-	var methods := {}
-	var current: Script = _scripts.get(root)
-	while current:
-		for method in current.get_script_method_list():
-			methods[method.name] = true
-		current = current.get_base_script()
+	var seen := {}
 	for binding in _signals:
-		if not methods.has(binding.method) and not root.has_method(binding.method):
-			_error(binding.line, "Missing root method '%s' for signal '%s'." % [binding.method, binding.signal])
+		var path := NodePath(binding.target)
+		var target := root.get_node_or_null(path) if not path.is_absolute() and not path.get_subname_count() else null
+		if not target or (target != root and not root.is_ancestor_of(target)):
+			_error(binding.line, "Unknown signal target '%s'." % binding.target)
 			return
+		var script: Script = _scripts.get(target)
+		if not target.has_method(binding.method) and not (script and script.has_script_method(binding.method)):
+			_error(binding.line, "Missing method '%s' on '%s'." % [binding.method, binding.target])
+			return
+		var callback := Callable(target, binding.method)
+		if binding.bind:
+			callback = callback.bindv(binding.bind)
+		if binding.unbind:
+			callback = callback.unbind(binding.unbind)
+		var identity := [binding.control, binding.signal, target, binding.method]
+		if seen.has(identity):
+			_error(binding.line, "Duplicate connection to '%s'." % binding.method)
+			return
+		seen[identity] = true
+		binding.callback = callback
 	if preview:
 		return
 	for control in _scripts:
 		control.set_script(_scripts[control])
 	for binding in _signals:
-		var result: Error = binding.control.connect(binding.signal, Callable(root, binding.method), Object.CONNECT_PERSIST)
+		var result: Error = binding.control.connect(binding.signal, binding.callback, binding.flags)
 		if result != OK:
 			_error(binding.line, "Could not connect signal '%s'." % binding.signal)
 			return

@@ -38,6 +38,7 @@ func _initialize() -> void:
 		if bad:
 			bad.free()
 
+	verify_connections()
 	verify_nested_scripts(compiler)
 	var imported := load(SOURCE) as PackedScene
 	verify_counter(imported)
@@ -57,6 +58,34 @@ func _initialize() -> void:
 	if failures == 0:
 		print("PASS: DSL, source ranges, diagnostics, preview, import, scene export and signals")
 	quit(1 if failures else 0)
+
+func verify_connections() -> void:
+	var compiler := Compiler.new()
+	var source := """VStack:
+    Button("Hide"):
+        pressed: [{"target":"Message","method":"hide","flags":4},{"target":"Other","method":"set_text","bind":["done"]}]
+    Text("One").name("Message")
+    Text("Two").name("Other")
+    LineEdit:
+        text_changed: {"target":"Other","method":"hide","unbind":1}
+"""
+	var scene := compiler.pack(source)
+	check(scene != null, compiler.doc.error)
+	if not scene:
+		return
+	var converter := SceneConverter.new()
+	var converted := converter.convert_scene(scene)
+	check(converted != "", converter.error)
+	var roundtrip := compiler.pack(converted)
+	check(roundtrip != null, compiler.doc.error)
+	if roundtrip:
+		var view := roundtrip.instantiate()
+		view.get_node("Button").pressed.emit()
+		check(not view.get_node("Message").visible and view.get_node("Other").text == "done", "Multiple targets and bound arguments")
+		check(view.get_node("Button").get_signal_connection_list("pressed").size() == 1, "One-shot connection")
+		view.get_node("LineEdit").text_changed.emit("ignored")
+		check(not view.get_node("Other").visible, "Unbound arguments")
+		view.free()
 
 func verify_nested_scripts(compiler: Compiler) -> void:
 	var source := """VStack:

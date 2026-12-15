@@ -125,9 +125,9 @@ func _property(node: Dictionary, key: String, stops: String) -> void:
 			quoted = true
 		elif ch == "#" or (depth == 0 and ch in stops):
 			break
-		elif ch == "(":
+		elif ch in ["(", "[", "{"]:
 			depth += 1
-		elif ch == ")":
+		elif ch in [")", "]", "}"]:
 			depth -= 1
 			if depth < 0:
 				break

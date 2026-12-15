@@ -52,16 +52,33 @@ func convert_scene(scene: PackedScene) -> String:
 				return _fail(path, "親ノードを解決できません。")
 			nodes[parent].children.append(node)
 
+	var connections := {}
 	for index in state.get_connection_count():
 		var path := _path_key(state.get_connection_source(index))
 		var key := str(state.get_connection_signal(index))
-		if not nodes.has(path) or _path_key(state.get_connection_target(index)) != ".":
-			return _fail(path, "シグナル「%s」の接続先はルートである必要があります。" % key)
-		if state.get_connection_flags(index) != Object.CONNECT_PERSIST or not state.get_connection_binds(index).is_empty() or state.get_connection_unbinds(index) != 0:
-			return _fail(path, "シグナル「%s」の引数変更または接続フラグには対応していません。" % key)
+		var target := _path_key(state.get_connection_target(index))
+		var flags := state.get_connection_flags(index)
+		if not nodes.has(path) or not nodes.has(target) or not flags & Object.CONNECT_PERSIST:
+			return _fail(path, "シグナル「%s」の接続先またはフラグに対応していません。" % key)
 		if nodes[path].props.has(key):
-			return _fail(path, "シグナル「%s」の複数の接続には対応していません。" % key)
-		nodes[path].props[key] = str(state.get_connection_method(index))
+			return _fail(path, "シグナル「%s」がプロパティと重複しています。" % key)
+		var spec := {"method": str(state.get_connection_method(index))}
+		if target != ".":
+			spec.target = target
+		if flags != Object.CONNECT_PERSIST:
+			spec.flags = flags
+		if state.get_connection_binds(index):
+			spec.bind = state.get_connection_binds(index)
+		if state.get_connection_unbinds(index):
+			spec.unbind = state.get_connection_unbinds(index)
+		connections.get_or_add(path, {}).get_or_add(key, []).append(spec)
+	for path in connections:
+		for key in connections[path]:
+			var specs: Array = connections[path][key]
+			var raw := Compiler.encode_data(specs)
+			if raw == "":
+				return _fail(path, "シグナル「%s」の引数を保存できません。" % key)
+			nodes[path].props[key] = specs[0].method if specs.size() == 1 and specs[0].size() == 1 else raw
 
 	var lines := PackedStringArray()
 	var paths := PackedStringArray()
