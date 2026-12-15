@@ -159,3 +159,60 @@ func rename(pos: Vector2i, value: String) -> String:
 		var line := lines[hit.row]
 		lines[hit.row] = line.left(hit.start) + value + line.substr(hit.end)
 	return "\n".join(lines)
+
+func formatted() -> String:
+	if error:
+		return ""
+	var result := PackedStringArray()
+	var levels: Array[int] = []
+	var keep_until := -1
+	var blank := false
+	for i in lines.size():
+		var line := lines[i]
+		if i <= keep_until:
+			result.append(line)
+			continue
+		var trimmed := line.strip_edges()
+		if not trimmed:
+			blank = not result.is_empty()
+			continue
+		var width := line.length() - line.strip_edges(true, false).length()
+		if blank or (width == 0 and trimmed.begins_with("@") and result):
+			result.append("")
+		blank = false
+		while levels and levels.back() >= width:
+			levels.pop_back()
+		result.append("    ".repeat(levels.size()) + _spacing(trimmed))
+		if not trimmed.begins_with("#"):
+			levels.append(width)
+		if width == 0 and trimmed.begins_with("@script"):
+			keep_until = Compiler.Document.script_block(lines, i).last
+	return "\n".join(result) + "\n"
+
+func _spacing(text: String) -> String:
+	var output := ""
+	var quoted := false
+	var escaped := false
+	var space := false
+	for i in text.length():
+		var ch := text[i]
+		if quoted:
+			output += ch
+			if escaped:
+				escaped = false
+			elif ch == "\\":
+				escaped = true
+			elif ch == '"':
+				quoted = false
+			continue
+		if ch == "#":
+			return output + ("  " if output else "") + text.substr(i)
+		if ch in [" ", "\t"]:
+			space = true
+			continue
+		if space and output and not ch in [".", ",", ":", "(", ")", "]", "}"] and output[-1] not in [".", "(", "[", "{"]:
+			output += " "
+		output += ch
+		space = ch in [",", ":"]
+		quoted = ch == '"'
+	return output

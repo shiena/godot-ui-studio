@@ -877,6 +877,10 @@ func _drop_resource(file: String, line: int) -> void:
 
 func _command(action: String) -> void:
 	var change := Refactor.new(code.text)
+	if action == "format":
+		var formatted := change.formatted()
+		_apply_source(formatted, change.error, code.get_caret_line())
+		return
 	if action == "rename":
 		_rename_pos = code._cursor()
 		_rename_source = code.text

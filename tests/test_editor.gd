@@ -97,6 +97,7 @@ func run() -> void:
 	verify_drops(studio)
 	verify_containers(studio)
 	verify_rename(studio)
+	verify_format(studio)
 	verify_completion(studio)
 	verify_scripts(studio)
 	verify_script_fixes(studio)
@@ -476,3 +477,12 @@ func verify_rename(studio: Studio) -> void:
 	check(renamed.count('"Value"') == 2, "Rename scoped node and signal target")
 	var script := 'Button.script(MyAction)\n@script("MyAction"):\n    extends Button\n    # MyAction'
 	check(Studio.Refactor.new(script).rename(Vector2i(16, 0), "Tap").count("Tap") == 2, "Rename script references only")
+
+func verify_format(studio: Studio) -> void:
+	var source := 'VStack(spacing:4):\n\tLabel( "a,b:#" ).font_size( 25 )   # note\n\n\n@script("Draft"):\n    extends Label\n    # keep  spaces\n'
+	studio._load_text("", source)
+	studio._command("format")
+	check('VStack(spacing: 4):\n    Label("a,b:#").font_size(25)  # note' in studio.code.text and "# keep  spaces" in studio.code.text, "Format outside strings, comments and GDScript")
+	check(Studio.Refactor.new(studio.code.text).formatted() == studio.code.text, "Idempotent format")
+	studio.code.undo()
+	check(studio.code.text == source, "Undo format once")
