@@ -99,6 +99,7 @@ func run() -> void:
 	verify_rename(studio)
 	verify_format(studio)
 	verify_tabs(studio)
+	verify_guides(studio)
 	verify_completion(studio)
 	verify_scripts(studio)
 	verify_script_fixes(studio)
@@ -501,3 +502,11 @@ func verify_tabs(studio: Studio) -> void:
 	studio._switch_tab(index + 1)
 	studio._close_tab()
 	check(studio.path == "", "Close without replacing another tab")
+
+func verify_guides(studio: Studio) -> void:
+	studio._load_text("", 'VStack:\n    Text("Size")\n')
+	studio._select(1, false)
+	studio._preview_option(0)
+	var info := studio.preview.measure()
+	check(studio.preview.guides and info.min.x > 0 and info.before + info.rect.size + info.after == info.bounds.size, "Measure selected bounds relative to the parent")
+	studio._preview_option(0)

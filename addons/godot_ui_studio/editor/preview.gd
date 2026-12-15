@@ -10,6 +10,7 @@ var _highlight := ReferenceRect.new()
 var _root: Control
 var _controls := {}
 var _selected: Control
+var guides := false
 var interactive := false
 var _inside := false
 var zoom := 1.0
@@ -68,6 +69,7 @@ func display(root: Control, controls: Dictionary) -> void:
 	viewport.add_child(root)
 
 func select(line: int) -> void:
+	queue_redraw()
 	var target = _controls.get(line)
 	_selected = target as Control if is_instance_valid(target) else null
 	_highlight.visible = not interactive and is_instance_valid(_selected) and _selected.is_visible_in_tree()
@@ -75,6 +77,8 @@ func select(line: int) -> void:
 func _process(_delta: float) -> void:
 	if is_instance_valid(_selected) and _highlight.visible:
 		var rect := _selected.get_global_rect()
+		if guides:
+			queue_redraw()
 		_highlight.position = rect.position
 		_highlight.size = rect.size
 
@@ -107,6 +111,8 @@ func _draw() -> void:
 	var accent := get_theme_color("accent_color", "Editor")
 	for n in [4, 8, 12]:
 		draw_line(rect.end - Vector2(n, 1), rect.end - Vector2(1, n), accent, 2)
+	if guides and _highlight.visible and is_instance_valid(_selected):
+		_draw_guides(rect, accent)
 	if _resizing:
 		draw_string(get_theme_default_font(), Vector2(8, 19), "%d × %d" % [viewport.size.x, viewport.size.y])
 
@@ -203,3 +209,25 @@ func _can_drop_data(_point: Vector2, data: Variant) -> bool:
 
 func _drop_data(point: Vector2, data: Variant) -> void:
 	file_dropped.emit(data.files[0], point)
+
+func measure() -> Dictionary:
+	var parent := _selected.get_parent_control()
+	var bounds := parent.get_global_rect() if parent else Rect2(Vector2.ZERO, viewport.size)
+	var rect := _selected.get_global_rect()
+	return {"rect": rect, "bounds": bounds, "min": _selected.get_combined_minimum_size(),
+		"before": rect.position - bounds.position, "after": bounds.end - rect.end}
+
+func _draw_guides(canvas: Rect2, color: Color) -> void:
+	var info := measure()
+	var scale_factor := _scale_factor()
+	var rect := Rect2(canvas.position + info.rect.position * scale_factor, info.rect.size * scale_factor)
+	var outer := Rect2(canvas.position + info.bounds.position * scale_factor, info.bounds.size * scale_factor)
+	draw_rect(outer, color, false, 1)
+	var mid := rect.get_center()
+	for x in [Vector2(outer.position.x, rect.position.x), Vector2(rect.end.x, outer.end.x)]:
+		draw_line(Vector2(x.x, mid.y), Vector2(x.y, mid.y), color, 2)
+	for y in [Vector2(outer.position.y, rect.position.y), Vector2(rect.end.y, outer.end.y)]:
+		draw_line(Vector2(mid.x, y.x), Vector2(mid.x, y.y), color, 2)
+	draw_rect(Rect2(0, 0, size.x, 46), Color(0, 0, 0, 0.8))
+	draw_string(get_theme_default_font(), Vector2(5, 16), "%d×%d  min %d×%d" % [info.rect.size.x, info.rect.size.y, info.min.x, info.min.y], HORIZONTAL_ALIGNMENT_LEFT, -1, 13)
+	draw_string(get_theme_default_font(), Vector2(5, 37), "← %d  ↑ %d  → %d  ↓ %d" % [info.before.x, info.before.y, info.after.x, info.after.y], HORIZONTAL_ALIGNMENT_LEFT, -1, 13)

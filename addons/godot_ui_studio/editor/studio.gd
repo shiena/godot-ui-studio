@@ -26,6 +26,7 @@ var _buffers: Array[Dictionary] = []
 var _active := -1
 var code := SourceEdit.new()
 var outline := Outline.new()
+var tools_menu := MenuButton.new()
 var preview := Preview.new()
 var play := Button.new()
 var datasets := OptionButton.new()
@@ -139,6 +140,11 @@ func _ready() -> void:
 	play.tooltip_text = "プレビューで入力を試す。終了すると初期状態に戻ります。"
 	play.toggled.connect(_set_playing)
 	options.add_child(play)
+	tools_menu.text = "⋯"
+	tools_menu.tooltip_text = "プレビュー設定"
+	options.add_child(tools_menu)
+	tools_menu.get_popup().add_check_item("サイズと親までの距離", 0)
+	tools_menu.get_popup().id_pressed.connect(_preview_option)
 	canvas.add_child(preview)
 	preview.file_dropped.connect(func(file, point):
 		if preview._root:
@@ -1035,3 +1041,9 @@ func _rename() -> void:
 	var change := Refactor.new(code.text)
 	var result := change.rename(_rename_pos, new_name.text)
 	_apply_source(result, change.error, _rename_pos.y)
+
+func _preview_option(id: int) -> void:
+	if id == 0:
+		preview.guides = not preview.guides
+		tools_menu.get_popup().set_item_checked(0, preview.guides)
+		preview.queue_redraw()
