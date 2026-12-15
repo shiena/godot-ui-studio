@@ -117,5 +117,5 @@ func _render(node: Node, scope: Dictionary) -> void:
 			if not node.is_connected(event, callback):
 				node.connect(event, callback)
 	for child in node.get_children():
-		if child != self and not child.has_meta(&"_gdui_row") and child.scene_file_path == "":
+		if child != self and not child.has_meta(&"_gdui_row") and not child.has_meta(&"_gdui_nested") and child.scene_file_path == "":
 			_render(child, scope)

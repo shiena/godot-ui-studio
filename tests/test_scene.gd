@@ -164,12 +164,14 @@ func verify_instances() -> void:
 	var compiler := Compiler.new()
 	var source := """VStack:
     Scene("res://examples/panel.tscn").name("First")
+    Scene("res://examples/inventory.gdui").name("Bag")
     Scene("res://examples/main_menu.gdui").name("Second")
     Placeholder("res://examples/panel.tscn").name("Later")
 """
 	var view := compiler.build(source)
 	check(view != null, compiler.doc.error)
 	if view:
+		check(view.get_node("Bag").find_children("*", "HBoxContainer", true, false).size() == 2, "Render nested dynamic previews")
 		check(view.get_node("Second").get_script() == null and view.get_node("Second/VStack/Button").get_script() == null, "No scripts in nested previews")
 		view.free()
 	var packed := compiler.pack(source)
@@ -184,6 +186,8 @@ func verify_instances() -> void:
 	if copy:
 		var result := copy.instantiate()
 		check(result.get_node("First/Options/Title").text == "Audio" and result.get_node("Later") is InstancePlaceholder, "Preserve nested UI and placeholders")
+		root.add_child(result)
+		check(result.get_node("Bag").find_children("*", "HBoxContainer", true, false).size() == 2, "Render nested dynamic scenes")
 		result.get_node("Second/VStack/Button").pressed.emit()
 		check(result.get_node("Second/VStack/Count").text == "1", "Nested source keeps its controller")
 		result.free()

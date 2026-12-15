@@ -116,14 +116,18 @@ func pack(source: String) -> PackedScene:
 
 # Reconstruct only native properties. Instantiating the scene would run tool scripts.
 func _preview_scene(scene: PackedScene, line: int, depth := 0) -> Node:
+	if depth > 32:
+		_error(line, "Scene or row nesting exceeds 32 levels.")
+		return null
 	var state := scene.get_state()
 	var nodes := {}
+	var controller: Node
 	for i in state.get_node_count():
 		var path := state.get_node_path(i)
 		var nested := state.get_node_instance(i)
 		var type := state.get_node_type(i)
 		var node: Node
-		if nested and depth < 32:
+		if nested:
 			node = _preview_scene(nested, line, depth + 1)
 		elif ClassDB.is_parent_class(type, "Node") and ClassDB.can_instantiate(type) and ClassDB.class_get_api_type(type) == ClassDB.API_CORE:
 			node = ClassDB.instantiate(type)
@@ -142,10 +146,35 @@ func _preview_scene(scene: PackedScene, line: int, depth := 0) -> Node:
 		for j in state.get_node_property_count(i):
 			var key := state.get_node_property_name(i, j)
 			var value = state.get_node_property_value(i, j)
-			if key == &"script" and value is Script:
+			if key == &"script" and value is Script and value == UIState and type == &"Node":
+				node.set_script(UIState)
+				controller = node
+			elif key == &"script" and value is Script:
 				_scripts[node] = value
-			elif key != &"script" and key in node:
+			elif key == &"metadata/_gdui_bindings" and value is Dictionary:
+				node.set_meta(&"_gdui_bindings", value)
+			elif key == &"metadata/_gdui_block" and value is Dictionary:
+				var block: Dictionary = value.duplicate()
+				if not block.get("scene") is PackedScene:
+					nodes[^"."].free()
+					_error(line, "Missing nested UI template.")
+					return null
+				var template := _preview_scene(block.scene, line, depth + 1)
+				var packed := PackedScene.new()
+				if not template or packed.pack(template) != OK:
+					if template:
+						template.free()
+					nodes[^"."].free()
+					_error(line, "Cannot preview nested UI template.")
+					return null
+				template.free()
+				block.scene = packed
+				node.set_meta(&"_gdui_block", block)
+			elif key != &"script" and (key in node or str(key).begins_with("theme_override_")):
 				node.set(key, value)
+	if controller:
+		controller.reset()
+		nodes[^"."].set_meta(&"_gdui_nested", true)
 	return nodes.get(^".")
 
 func _instance(node: Dictionary) -> Node:
