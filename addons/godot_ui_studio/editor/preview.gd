@@ -58,7 +58,8 @@ func display(root: Control, controls: Dictionary) -> void:
 	viewport.add_child(root)
 
 func select(line: int) -> void:
-	_selected = _controls.get(line) as Control
+	var target = _controls.get(line)
+	_selected = target as Control if is_instance_valid(target) else null
 	_highlight.visible = not interactive and is_instance_valid(_selected) and _selected.is_visible_in_tree()
 
 func _process(_delta: float) -> void:

@@ -391,7 +391,7 @@ func _refresh() -> void:
 	_branch(compiler.doc.root, null)
 	_selected = -1
 	_select(compiler.doc.owners.get(code.get_caret_line(), compiler.doc.root.line), false)
-	status.text = "%d 個のControl" % _nodes.size()
+	status.text = "%d 個の要素" % _nodes.size()
 
 func _diagnostic(compiler: Compiler) -> void:
 	status.text = "%d 行 %d 列　%s" % [compiler.doc.error_line + 1, compiler.doc.error_column + 1, compiler.doc.error]
@@ -567,7 +567,7 @@ func _complete() -> void:
 	for type in ClassDB.get_inheriters_from_class("Control"):
 		if ClassDB.can_instantiate(type) and ClassDB.class_get_api_type(type) == ClassDB.API_CORE:
 			code.add_code_completion_option(CodeEdit.KIND_CLASS, type, type)
-	if _compiler and _compiler.controls.has(_selected) and _compiled == code.text:
+	if _compiler and is_instance_valid(_compiler.controls.get(_selected)) and _compiled == code.text:
 		for info in _compiler.controls[_selected].get_property_list():
 			if info.usage & PROPERTY_USAGE_EDITOR:
 				var key := str(info.name).get_file()
