@@ -38,6 +38,12 @@ func _initialize() -> void:
 		if bad:
 			bad.free()
 
+	var custom := compiler.pack("StudioTestMeter(amount: 20)")
+	check(custom != null, compiler.doc.error)
+	if custom:
+		var meter := custom.instantiate()
+		check(meter is Label and meter.get("amount") == 20, "Resolve named Control scripts")
+		meter.free()
 	verify_exports()
 	verify_connections()
 	verify_nested_scripts(compiler)

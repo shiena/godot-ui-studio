@@ -515,6 +515,9 @@ func _move(source: int, target: int, after: bool) -> void:
 func _complete() -> void:
 	for alias in Compiler.ALIASES:
 		code.add_code_completion_option(CodeEdit.KIND_CLASS, alias, alias)
+	for entry in ProjectSettings.get_global_class_list():
+		if ClassDB.is_parent_class(entry.base, "Control"):
+			code.add_code_completion_option(CodeEdit.KIND_CLASS, entry.class, entry.class)
 	for type in ClassDB.get_inheriters_from_class("Control"):
 		if ClassDB.can_instantiate(type) and ClassDB.class_get_api_type(type) == ClassDB.API_CORE:
 			code.add_code_completion_option(CodeEdit.KIND_CLASS, type, type)

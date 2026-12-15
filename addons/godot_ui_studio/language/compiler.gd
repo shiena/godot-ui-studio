@@ -46,6 +46,16 @@ func pack(source: String) -> PackedScene:
 
 func _build_node(node: Dictionary, parent: Control, root: Control) -> Control:
 	var type: String = ALIASES.get(node.type, node.type)
+	var custom_path := ""
+	if not ClassDB.class_exists(type):
+		for entry in ProjectSettings.get_global_class_list():
+			if entry.class != type:
+				continue
+			var custom := load(entry.path) as Script
+			if custom:
+				type = custom.get_instance_base_type()
+				custom_path = entry.path
+			break
 	if not ClassDB.is_parent_class(type, "Control") or not ClassDB.can_instantiate(type) or not ClassDB.is_class_enabled(type) or ClassDB.class_get_api_type(type) != ClassDB.API_CORE:
 		_error(node.line, "Unknown Control type '%s'." % node.type)
 		return null
@@ -70,7 +80,14 @@ func _build_node(node: Dictionary, parent: Control, root: Control) -> Control:
 		var editable: bool = info.usage & PROPERTY_USAGE_EDITOR and not info.usage & PROPERTY_USAGE_READ_ONLY
 		if info.usage & PROPERTY_USAGE_STORAGE or editable:
 			properties[str(info.name)] = info
-	if node.props.has("script"):
+	if custom_path != "":
+		if node.props.has("script"):
+			_error(node.line, "A named script class already defines its script.")
+			return control
+		_read_script(control, {"raw": JSON.stringify(custom_path), "line": node.line}, properties)
+		if not doc.error.is_empty():
+			return control
+	elif node.props.has("script"):
 		var span: Dictionary = node.props.script
 		_read_script(control, span, properties)
 		if not doc.error.is_empty():
