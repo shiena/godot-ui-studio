@@ -1,6 +1,7 @@
 @tool
 extends VBoxContainer
 
+const Refactor = preload("refactor.gd")
 const Fields = preload("fields.gd")
 const ScriptWorkspace = preload("script_workspace.gd")
 const SourceEdit = preload("source_edit.gd")
@@ -88,6 +89,7 @@ func _ready() -> void:
 	code.highlight_current_line = true
 	code.indent_use_spaces = true
 	code.indent_size = 4
+	code.command_requested.connect(_command)
 	code.text_changed.connect(_edited)
 	code.caret_changed.connect(_caret_changed)
 	code.edit_script_requested.connect(_edit_script)
@@ -863,3 +865,31 @@ func _drop_resource(file: String, line: int) -> void:
 		_patch_property(line, "theme" if value is Theme else ("font" if value is Font else "script"), literal)
 	else:
 		status.text = "このリソースの種類には対応していません。"
+
+func _command(action: String) -> void:
+	var change := Refactor.new(code.text)
+	var first := code.get_selection_from_line() if code.has_selection() else code.get_caret_line()
+	var last := code.get_selection_to_line() if code.has_selection() else first
+	if code.has_selection() and code.get_selection_to_column() == 0:
+		last -= 1
+	first = change.doc.owners.get(first, first)
+	var result := change.container(first, last, action)
+	_apply_source(result, change.error, first)
+
+func _apply_source(result: String, error: String, row: int) -> bool:
+	if error or not result:
+		status.text = error
+		return false
+	if result == code.text:
+		return true
+	var validator := Compiler.new()
+	var root := validator.build(result)
+	if not root:
+		status.text = "変更できません　" + validator.doc.error
+		return false
+	root.free()
+	var last := code.get_line_count() - 1
+	_replace(0, 0, last, code.get_line(last).length(), result)
+	code._go_to(Vector2i(0, row))
+	_refresh()
+	return true

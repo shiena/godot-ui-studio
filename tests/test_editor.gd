@@ -95,6 +95,7 @@ func run() -> void:
 	verify_zoom(studio)
 	verify_typed_fields(studio)
 	verify_drops(studio)
+	verify_containers(studio)
 	verify_completion(studio)
 	verify_scripts(studio)
 	verify_script_fixes(studio)
@@ -452,3 +453,14 @@ func verify_drops(studio: Studio) -> void:
 	check(studio.code.text.ends_with('Scene("res://examples/panel.tscn")'), "Insert dropped scene")
 	studio.code.undo()
 	check(not "Scene(" in studio.code.text, "Undo dropped child")
+
+func verify_containers(studio: Studio) -> void:
+	var source := 'VStack:\n    Button("First") # keep\n    Button("Second")\n    Text("Third")'
+	studio._load_text("", source)
+	studio.code.select(1, 0, 3, 0)
+	studio._command("HStack")
+	check(studio.code.text.contains('    HStack:\n        Button("First") # keep') and studio.code.get_line(4) == '    Text("Third")', "Wrap just the selection")
+	studio._command("switch")
+	check(studio.code.get_line(1) == "    VStack:", "Switch orientation")
+	studio._command("unwrap")
+	check(studio.code.text == source, "Remove grouping without losing siblings")

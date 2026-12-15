@@ -7,6 +7,11 @@ const Completion = preload("../language/completion.gd")
 const Document = preload("../language/document.gd")
 
 signal edit_script_requested(reference: String)
+signal command_requested(action: String)
+var edit_menu := PopupMenu.new()
+var _commands := {}
+const EDIT_MENU := 7200
+
 signal extract_requested(id: String)
 signal fix_requested(action: int, id: String)
 signal new_script_requested(node_type: String, position: Vector2i)
@@ -71,6 +76,13 @@ func _ready() -> void:
 	get_menu().about_to_popup.connect(_prepare_menu)
 	_actions.name = "ScriptActions"
 	get_menu().add_child(_actions)
+	edit_menu.name = "SourceCommands"
+	get_menu().add_child(edit_menu)
+	edit_menu.index_pressed.connect(func(i): command_requested.emit(edit_menu.get_item_metadata(i)))
+	for type in ["VStack", "HStack", "ZStack", "Padding", "Background"]:
+		add_command(type, type + " で囲む")
+	add_command("unwrap", "コンテナを解除")
+	add_command("switch", "縦と横を切り替え")
 	_actions.id_pressed.connect(_menu_command)
 	focus_exited.connect(_dismiss)
 	EditorInterface.get_resource_filesystem().filesystem_changed.connect(completion.invalidate_files)
@@ -373,6 +385,8 @@ func _gui_input(event: InputEvent) -> void:
 
 func _prepare_menu() -> void:
 	var menu := get_menu()
+	if menu.get_item_index(EDIT_MENU) == -1:
+		menu.add_submenu_item("UI を編集", edit_menu.name, EDIT_MENU)
 	var index := menu.get_item_index(SCRIPT_MENU)
 	if index != -1:
 		menu.remove_item(index)
@@ -407,3 +421,8 @@ func _can_drop_data(_point: Vector2, data: Variant) -> bool:
 
 func _drop_data(point: Vector2, data: Variant) -> void:
 	file_dropped.emit(data.files[0], point)
+
+func add_command(action: String, title: String) -> void:
+	_commands[action] = title
+	edit_menu.add_item(title)
+	edit_menu.set_item_metadata(edit_menu.item_count - 1, action)
