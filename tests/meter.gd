@@ -9,6 +9,7 @@ signal changed(amount: int)
 @export var tags := PackedStringArray()
 @export var values := {}
 @export var amount := 0
+@export_enum("Compact", "Full size") var density: String = "Compact"
 
 func display(value: int) -> void:
 	text = str(value)

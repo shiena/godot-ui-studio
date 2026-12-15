@@ -119,6 +119,14 @@ VStack:
 - At runtime, use `$UIState.get_value("items")`, `$UIState.set_value("items", [])` or `$UIState.reset()`. The controller emits `changed(key, value)`. Scenes with state depend on [runtime/state.gd](addons/godot_ui_studio/runtime/state.gd). Keep this file at its project path when moving a dynamic scene.
 - Operation mode runs built-in controls and bindings. Run the game to test your own scripts and signal handlers.
 
+## Complete names and values
+
+In UI Studio’s source editor, type `Button("Start").fo` and select `font_size` with the arrow keys. Press **Tab** or **Enter** to insert `font_size()` with the caret inside the parentheses. Press **Esc** to dismiss suggestions or **Ctrl+Space** to request them again.
+
+- Start a line with a control name, an alias such as `VStack`, or a registered custom Control. After a dot or inside a block, suggestions include properties, theme overrides, signals, and the attached script’s exported variables and signals.
+- Select a suggestion to see its type and available hints. For example, `.horizontal_alignment(` offers alignment values and `.disabled(` offers booleans. Resource paths and signal handlers are filtered by type and signature.
+- Type `bind(` to list state keys. Inside `ForEach`, type `item.` (or your chosen row name followed by a dot) to see fields found in `@state` and inline or JSON preview data. Fields that only exist at runtime are unavailable.
+
 ## Edit in UI Studio
 
 | Action | Result |

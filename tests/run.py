@@ -10,14 +10,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def run(engine, project, args, expected=""):
+def run(engine, project, args, *expected):
     result = subprocess.run(
         [engine, "--headless", "--path", str(project), *args],
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         encoding="utf-8", errors="replace", timeout=90,
     )
     print(result.stdout, end="")
-    if result.returncode or expected not in result.stdout or "ERROR:" in result.stdout:
+    if result.returncode or any(marker not in result.stdout for marker in expected) or "ERROR:" in result.stdout:
         raise SystemExit(1)
 
 
@@ -51,7 +51,7 @@ def main(engine):
             'VStack:\n    Scene("res://examples/inventory.gdui")\n    StudioTestMeter(amount: 33)\n',
             encoding="utf-8",
         )
-        run(engine, project, ["--editor", "--import"], "PASS: inspector")
+        run(engine, project, ["--editor", "--import"], "PASS: inspector", "PASS: project path completion")
         run(engine, project, ["--script", "tests/test_scene.gd"], "PASS: DSL")
         run(engine, project, ["--quit-after", "5"])
         run(engine, project, ["--quit-after", "5", "res://examples/a_screen.gdui"])

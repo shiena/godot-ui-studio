@@ -3,6 +3,8 @@ extends RefCounted
 
 const UIState = preload("../runtime/state.gd")
 const Document = preload("document.gd")
+const THEME_PREFIXES := ["theme_override_constants/", "theme_override_font_sizes/", "theme_override_colors/",
+	"theme_override_styles/", "theme_override_fonts/", "theme_override_icons/"]
 const ALIASES := {"VStack": "VBoxContainer", "HStack": "HBoxContainer", "ZStack": "Control",
 	"Text": "Label", "Image": "TextureRect", "ScrollView": "ScrollContainer", "Grid": "GridContainer",
 	"Padding": "MarginContainer", "Background": "PanelContainer", "Spacer": "Control"}
@@ -389,7 +391,7 @@ func _apply(control: Node, root: Control, key: String, span: Dictionary, propert
 				_error(span.line, "Duplicate node name '%s'." % node_name)
 		return
 	if not properties.has(path):
-		for prefix in ["theme_override_constants/", "theme_override_font_sizes/", "theme_override_colors/", "theme_override_styles/"]:
+		for prefix in THEME_PREFIXES:
 			if properties.has(prefix + key):
 				path = prefix + key
 				break

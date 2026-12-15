@@ -1,6 +1,7 @@
 @tool
 extends VBoxContainer
 
+const SourceEdit = preload("source_edit.gd")
 const Compiler = preload("../language/compiler.gd")
 const SceneConverter = preload("../language/scene_converter.gd")
 const Outline = preload("outline.gd")
@@ -9,7 +10,7 @@ const SAMPLE := "res://examples/main_menu.gdui"
 const TEMPLATE := "VStack(spacing: 12):\n    Text(\"Hello, Godot\").font_size(24)\n"
 const SIZES := [Vector2i(640, 360), Vector2i(360, 640), Vector2i(1280, 720)]
 
-var code := CodeEdit.new()
+var code := SourceEdit.new()
 var outline := Outline.new()
 var preview := Preview.new()
 var play := Button.new()
@@ -79,8 +80,6 @@ func _ready() -> void:
 	code.highlight_current_line = true
 	code.indent_use_spaces = true
 	code.indent_size = 4
-	code.code_completion_enabled = true
-	code.code_completion_requested.connect(_complete)
 	code.text_changed.connect(_edited)
 	code.caret_changed.connect(_caret_changed)
 	var colors := CodeHighlighter.new()
@@ -557,20 +556,3 @@ func _move(source: int, target: int, after: bool) -> void:
 	_replace(start, 0, finish - 1, lines[finish - 1].length(), "\n".join(replacement))
 	_refresh()
 	_select(dest if dest < source else dest - moved.size(), true)
-
-func _complete() -> void:
-	for alias in Compiler.ALIASES:
-		code.add_code_completion_option(CodeEdit.KIND_CLASS, alias, alias)
-	for entry in ProjectSettings.get_global_class_list():
-		if ClassDB.is_parent_class(entry.base, "Control"):
-			code.add_code_completion_option(CodeEdit.KIND_CLASS, entry.class, entry.class)
-	for type in ClassDB.get_inheriters_from_class("Control"):
-		if ClassDB.can_instantiate(type) and ClassDB.class_get_api_type(type) == ClassDB.API_CORE:
-			code.add_code_completion_option(CodeEdit.KIND_CLASS, type, type)
-	if _compiler and is_instance_valid(_compiler.controls.get(_selected)) and _compiled == code.text:
-		for info in _compiler.controls[_selected].get_property_list():
-			if info.usage & PROPERTY_USAGE_EDITOR:
-				var key := str(info.name).get_file()
-				if key.is_valid_identifier():
-					code.add_code_completion_option(CodeEdit.KIND_MEMBER, key, key)
-	code.update_code_completion_options(true)
