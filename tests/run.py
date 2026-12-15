@@ -51,6 +51,10 @@ def main(engine):
             'VStack:\n    Scene("res://examples/inventory.gdui")\n    StudioTestMeter(amount: 33)\n',
             encoding="utf-8",
         )
+        for key, kind in [("texture", "GradientTexture2D"), ("theme", "Theme"), ("font", "SystemFont")]:
+            (project / f"test_drop_{key}.tres").write_text(
+                f'[gd_resource type="{kind}" format=3]\n\n[resource]\n', encoding="utf-8",
+            )
         run(engine, project, ["--editor", "--import"], "PASS: inspector", "PASS: project path completion", "PASS: script navigation")
         run(engine, project, ["--script", "tests/test_scene.gd"], "PASS: DSL")
         run(engine, project, ["--quit-after", "5"])

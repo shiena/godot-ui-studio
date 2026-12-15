@@ -117,6 +117,7 @@ func run() -> void:
 	verify_swatch(studio)
 	verify_hover_resource(studio)
 	verify_snippet_completion(studio)
+	verify_asset_fields(studio)
 	verify_completion(studio)
 	verify_scripts(studio)
 	verify_script_fixes(studio)
@@ -706,3 +707,22 @@ func verify_snippet_completion(studio: Studio) -> void:
 	check('    HStack(spacing: 8):\n        Spacer()' in edit.text and edit.get_caret_line() == 4, "Complete a multiline snippet with nested indentation")
 	edit.undo()
 	check(edit.text.ends_with("ConfirmB"), "Undo snippet completion")
+
+func verify_asset_fields(studio: Studio) -> void:
+	for key in ["texture", "theme", "font"]:
+		var file: String = "res://test_drop_" + key + ".tres"
+		studio._load_text("", "VStack" if key == "texture" else 'Text("Test")')
+		studio._drop_resource(file, 0)
+		check(file in studio.code.text and (key != "texture" or "Image().texture" in studio.code.text), "Assign dropped " + key)
+		check(studio.inspector.find_children("*", "EditorResourcePicker", true, false).size() == 1, "Use resource picker for " + key)
+	studio._load_text("", 'Text("Test").horizontal_alignment(center)')
+	var options := studio.inspector.find_children("*", "OptionButton", true, false)
+	check(options.size() == 1 and options[0].selected == 1, "Match enum labels with selected literal")
+	studio._load_text("", 'Button("Test").disabled(true)')
+	var toggle := studio.inspector.find_children("*", "CheckBox", true, false)[0] as CheckBox
+	toggle.button_pressed = false
+	check("disabled(false)" in studio.code.text, "Apply a typed toggle to source")
+	studio._load_text("", FileAccess.get_file_as_string("res://examples/main_menu.gdui"))
+	studio._select(5, true)
+	var menus := studio.inspector.find_children("*", "MenuButton", true, false)
+	check(menus.any(func(menu): return menu.text == "接続メソッドを選択" and menu.get_popup().item_count > 0), "Offer matching signal handlers")
