@@ -11,7 +11,7 @@ Godot UI Studio is a Godot 4.8 editor add-on for building interfaces in a declar
 3. Click the **UI Studio** heading in the preview. The editor selects the label in the hierarchy and moves the caret to its source line.
 4. In **プロパティ** (Properties), change `font_size` from `32` to `48` and press Enter. The number changes in the source and the heading grows in the preview.
 5. Click **保存** (Save).
-6. Press F5 to run the project. Each click on **Count up** increases the counter by one.
+6. Press F5 to run the project. Click **Count up**. The button changes to **Count again**, and the counter increases by one with each click.
 
 To use the add-on in another project, copy `addons/godot_ui_studio` into that project's `addons` folder. Enable **Godot UI Studio** under **Project Settings > Plugins**. In **UI Studio**, click **新規** (New) to create a source file.
 
@@ -25,7 +25,7 @@ CenterContainer:
     VStack(spacing: 12):
         Text("UI Studio").font_size(32)
         Text("0").name("Count").horizontal_alignment(center)
-        Button("Count up").pressed(count_up)
+        Button("Count up").script("res://examples/count_button.gd").pressed(count_up)
 ```
 
 Use built-in Godot control names or aliases. For example, `VStack`, `HStack`, and `Text` create a `VBoxContainer`, an `HBoxContainer`, and a `Label`, respectively. Other aliases include `Grid`, `Image`, `ScrollView`, and `Spacer`. Both declarations below create the same label.
@@ -51,7 +51,11 @@ Label:
 
 Property names and value types follow the target control. Enclose strings in double quotes. Use `#` for a comment that extends to the end of the line.
 
-Define signal handlers in the root control's `script`. Give each handler the arguments its Godot signal emits. The preview displays the controls without attaching the game script. See the [counter script](examples/main_menu.gd).
+### Attach scripts
+
+Use `script: "res://…"` or `.script("res://…")` on any control. The script must extend the control's class or one of its base classes. You can leave the root unscripted. UI Studio checks each script path and base class but leaves scripts off the preview controls.
+
+In the counter example, [the button script](examples/count_button.gd) changes its own text in `_pressed()`. Signal bindings in the source still target the root. For example, `.pressed(count_up)` calls `count_up()` in [the root script](examples/main_menu.gd). Give each handler the arguments its Godot signal emits.
 
 ## Edit in UI Studio
 
@@ -75,9 +79,9 @@ The exported scene includes signal connections and references to external resour
 1. In **UI Studio**, click **開く** (Open) and choose a `.tscn` file in your project. Try the [example panel](examples/panel.tscn).
 2. Confirm the destination `.gdui` filename and click **Save**. UI Studio opens the generated source.
 
-You can also right-click a `.tscn` file in the FileSystem dock and select **.gdui に変換** (Convert to .gdui). The converter handles scenes made of built-in Godot controls. It preserves node names and hierarchy, anchors and offsets, supported properties, external resource references, and ordinary signal connections to the root script.
+You can also right-click a `.tscn` file in the FileSystem dock and select **.gdui に変換** (Convert to .gdui). The converter handles scenes made of built-in Godot controls. It preserves node names and hierarchy, anchors and offsets, supported properties, external scripts and other resource references at any depth, and ordinary signal connections to the root.
 
-Conversion stops and displays a reason if the scene uses an unsupported feature. Examples include inherited scenes, child scene instances, groups, scripts on child nodes, embedded resources, and bound signal arguments. To convert a scene with a built-in theme or `StyleBox`, save that resource as an external `.tres` file in Godot first.
+Conversion stops and displays a reason if the scene uses an unsupported feature. Examples include inherited scenes, child scene instances, groups, embedded resources, connections to child nodes, and bound signal arguments. To convert a scene with a built-in theme or `StyleBox`, save that resource as an external `.tres` file in Godot first.
 
 ## Design and references
 

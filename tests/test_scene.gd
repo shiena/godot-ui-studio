@@ -12,6 +12,7 @@ func _initialize() -> void:
 	check(preview != null, compiler.doc.error)
 	if preview:
 		check(preview.get_script() == null, "Preview must omit the game controller")
+		check(preview.get_node("VStack/Button").get_script() == null, "Preview must omit the button script")
 		check(preview.get_node("VStack/Button").get_signal_connection_list("pressed").is_empty(), "Preview must omit handlers")
 		preview.free()
 
@@ -37,6 +38,7 @@ func _initialize() -> void:
 		if bad:
 			bad.free()
 
+	verify_nested_scripts(compiler)
 	var imported := load(SOURCE) as PackedScene
 	verify_counter(imported)
 	var exported := compiler.pack(sample)
@@ -55,6 +57,28 @@ func _initialize() -> void:
 	if failures == 0:
 		print("PASS: DSL, source ranges, diagnostics, preview, import, scene export and signals")
 	quit(1 if failures else 0)
+
+func verify_nested_scripts(compiler: Compiler) -> void:
+	var source := """VStack:
+    Button("First"):
+        script: "res://examples/count_button.gd"
+    HStack:
+        CheckButton("Second").script("res://examples/count_button.gd")
+"""
+	var packed := compiler.pack(source)
+	check(packed != null, compiler.doc.error)
+	if packed:
+		var instance := packed.instantiate()
+		var script := load("res://examples/count_button.gd")
+		check(instance.get_script() == null and instance.get_node("HStack").get_script() == null, "Leave unscripted ancestors alone")
+		check(instance.get_node("Button").get_script() == script and instance.get_node("HStack/CheckButton").get_script() == script, "Attach the same script at multiple depths without a root script")
+		instance.free()
+
+	for path in ["res://examples/main_menu.gd", "res://missing.gd", "user://outside.gd"]:
+		var invalid := compiler.build("VStack:\n    Button:\n        script: " + JSON.stringify(path))
+		check(invalid == null and compiler.doc.error_line == 2 and compiler.doc.error.contains("Button"), "Report the offending script line for " + path)
+		if invalid:
+			invalid.free()
 
 func verify_conversion() -> void:
 	var converter := SceneConverter.new()
@@ -92,6 +116,7 @@ func verify_counter(scene: PackedScene) -> void:
 		return
 	var instance := scene.instantiate()
 	var button: Button = instance.get_node("VStack/Button")
+	check(button.get_script() == load("res://examples/count_button.gd"), "Preserve the nested button script")
 	button.pressed.emit()
 	check(instance.get_node("VStack/Count").text == "1", "Persistent handler increments the counter")
 	instance.free()

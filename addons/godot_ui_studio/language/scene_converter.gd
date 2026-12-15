@@ -37,8 +37,6 @@ func convert_scene(scene: PackedScene) -> String:
 			props["full_rect"] = "false"
 		for p in state.get_node_property_count(index):
 			var key := str(state.get_node_property_name(index, p))
-			if key == "script" and index != 0:
-				return _fail(path, "子ノードのスクリプトには対応していません。")
 			var value = state.get_node_property_value(index, p)
 			if value is Resource and value.is_built_in():
 				return _fail(path, "「%s」の組み込みリソースを外部ファイルに保存してください。" % key)

@@ -9,19 +9,19 @@ const ALIASES := {"VStack": "VBoxContainer", "HStack": "HBoxContainer", "ZStack"
 var doc := Document.new()
 var controls := {}
 var _signals: Array[Dictionary] = []
-var _controller: Script
+var _scripts: Dictionary[Control, Script] = {}
 
 # The caller owns the returned root. A failed build frees its partial tree.
 func build(source: String, preview := true) -> Control:
 	controls.clear()
 	_signals.clear()
-	_controller = null
 	doc.parse(source)
 	if not doc.error.is_empty():
 		return null
 	var root := _build_node(doc.root, null, null)
 	if doc.error.is_empty():
 		_wire(root, preview)
+	_scripts.clear()
 	if not doc.error.is_empty():
 		if root:
 			root.free()
@@ -87,12 +87,14 @@ func _apply(control: Control, root: Control, key: String, span: Dictionary, prop
 		return
 	if key == "script":
 		var path = _string_value(raw)
-		if control != root or typeof(path) != TYPE_STRING or not path.begins_with("res://") or not ResourceLoader.exists(path, "Script"):
-			_error(span.line, "Expected a project script path on the root control.")
+		if typeof(path) != TYPE_STRING or not path.begins_with("res://") or not ResourceLoader.exists(path, "Script"):
+			_error(span.line, "Expected a project script path for %s." % control.get_class())
 			return
-		_controller = load(path) as Script
-		if not _controller or not ClassDB.is_parent_class(control.get_class(), _controller.get_instance_base_type()):
-			_error(span.line, "The script must extend a compatible root class.")
+		var script := load(path) as Script
+		if not script or script.is_abstract() or not ClassDB.is_parent_class(control.get_class(), script.get_instance_base_type()):
+			_error(span.line, "Cannot attach '%s' to %s." % [path, control.get_class()])
+			return
+		_scripts[control] = script
 		return
 	if control.has_signal(key):
 		if raw.is_valid_identifier():
@@ -187,7 +189,7 @@ func _value(raw: String, info: Dictionary) -> Variant:
 
 func _wire(root: Control, preview: bool) -> void:
 	var methods := {}
-	var current := _controller
+	var current: Script = _scripts.get(root)
 	while current:
 		for method in current.get_script_method_list():
 			methods[method.name] = true
@@ -198,8 +200,8 @@ func _wire(root: Control, preview: bool) -> void:
 			return
 	if preview:
 		return
-	if _controller:
-		root.set_script(_controller)
+	for control in _scripts:
+		control.set_script(_scripts[control])
 	for binding in _signals:
 		var result: Error = binding.control.connect(binding.signal, Callable(root, binding.method), Object.CONNECT_PERSIST)
 		if result != OK:
