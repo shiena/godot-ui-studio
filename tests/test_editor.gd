@@ -93,6 +93,7 @@ func run() -> void:
 	verify_diagnostics(studio)
 	verify_hover(studio)
 	verify_zoom(studio)
+	verify_typed_fields(studio)
 	verify_completion(studio)
 	verify_scripts(studio)
 	verify_script_fixes(studio)
@@ -432,3 +433,12 @@ func verify_zoom(studio: Studio) -> void:
 	view._navigate(down)
 	view.viewport.size = Vector2i(640, 360)
 	view.fit()
+
+func verify_typed_fields(studio: Studio) -> void:
+	studio._load_text("", 'Button("Ok", disabled: true).custom_minimum_size(Vector2(1, 2)).font_color("#ffaa00") # note')
+	check(studio.inspector.find_children("*", "CheckBox", true, false).size() == 1, "Boolean inspector")
+	check(studio.inspector.find_children("*", "SpinBox", true, false).size() == 2, "Vector inspector")
+	check(studio.inspector.find_children("*", "ColorPickerButton", true, false).size() == 1, "Color inspector")
+	studio._reset_property(0, "disabled")
+	studio._reset_property(0, "font_color")
+	check(studio.code.text == 'Button("Ok").custom_minimum_size(Vector2(1, 2)) # note', "Reset named arguments and modifiers")

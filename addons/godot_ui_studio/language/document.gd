@@ -99,7 +99,7 @@ func parse(source: String) -> void:
 							end += 1
 							_line += " " + lines[end].strip_edges()
 						consumed = end
-					_property(parent, key, "")
+					_property(parent, key, "", prefix.length())
 					owners[index] = parent.line
 			else:
 				var node := {"type": key, "indent": prefix, "body_indent": "", "block": false,
@@ -203,7 +203,7 @@ func _header(node: Dictionary) -> void:
 						key = "item" if node.props.has("items") else "items"
 					elif node.type == "If":
 						key = "test"
-				_property(node, key, ",)")
+				_property(node, key, ",)", start)
 				if _peek() != ",":
 					break
 				_pos += 1
@@ -216,16 +216,17 @@ func _header(node: Dictionary) -> void:
 
 func _modifiers(node: Dictionary) -> void:
 	while error.is_empty() and _peek() == ".":
+		var dot := _pos
 		_pos += 1
 		var key := _identifier()
 		if key == "":
 			_fail("Expected a modifier name.")
 			return
 		if _take("("):
-			_property(node, key, ")")
+			_property(node, key, ")", dot)
 			_take(")")
 
-func _property(node: Dictionary, key: String, stops: String) -> void:
+func _property(node: Dictionary, key: String, stops: String, first: int) -> void:
 	_space()
 	var start := _pos
 	var depth := 0
@@ -260,7 +261,8 @@ func _property(node: Dictionary, key: String, stops: String) -> void:
 	elif node.props.has(key):
 		_fail("Duplicate property '%s'." % key)
 	else:
-		node.props[key] = {"raw": raw, "line": _row, "start": start, "end": start + raw.length()}
+		node.props[key] = {"raw": raw, "line": _row, "start": start, "end": start + raw.length(),
+			"first": first, "last": _pos + int(stops == ")"), "form": stops}
 		if key == "script" and node.has("children"):
 			var ref: Dictionary = node.props[key].duplicate()
 			ref.first = _line.left(start).strip_edges(false, true).length()

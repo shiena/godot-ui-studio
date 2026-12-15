@@ -1,6 +1,7 @@
 @tool
 extends VBoxContainer
 
+const Fields = preload("fields.gd")
 const ScriptWorkspace = preload("script_workspace.gd")
 const SourceEdit = preload("source_edit.gd")
 const Compiler = preload("../language/compiler.gd")
@@ -669,16 +670,34 @@ func _fields(line: int) -> void:
 		_button(inspector, "スクリプトを編集", _edit_script.bind(node.props.script.raw))
 	elif ClassDB.is_parent_class(Compiler.ALIASES.get(node.type, node.type), "Node"):
 		_button(inspector, "スクリプトを埋め込む", _create_script.bind(line))
+	var info := code.hints.describe_line(code.text, line)
 	for key: String in node.props:
 		var span: Dictionary = node.props[key]
+		var heading := HBoxContainer.new()
+		inspector.add_child(heading)
 		var label := Label.new()
 		label.text = key
-		inspector.add_child(label)
-		var input := LineEdit.new()
-		input.text = span.raw
-		input.tooltip_text = "値を入力して Enter で適用"
-		inspector.add_child(input)
-		input.text_submitted.connect(func(value): _patch_property(line, key, value))
+		label.add_theme_color_override("font_color", get_theme_color("accent_color", "Editor"))
+		label.size_flags_horizontal = SIZE_EXPAND_FILL
+		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		heading.add_child(label)
+		if node.type not in ["ForEach", "If"] and key != "scene":
+			_button(heading, "↶", _reset_property.bind(line, key)).tooltip_text = "指定を削除して既定値に戻す"
+		var commit := func(value): _patch_property(line, key, value)
+		var prop: Dictionary = info.get("props", {}).get(key, {})
+		var field := Fields.make(span.raw, prop, commit)
+		field.tooltip_text = span.raw
+		inspector.add_child(field)
+		if key == "script" or info.get("signals", {}).has(key):
+			var menu := MenuButton.new()
+			menu.text = "スクリプトを選択" if key == "script" else "接続メソッドを選択"
+			var choices := code.hints.suggest(code.text, span.line, span.start)
+			for choice in choices:
+				if not choice.has("create_script"):
+					menu.get_popup().add_item(choice.key)
+					menu.get_popup().set_item_metadata(menu.get_popup().item_count - 1, choice.insert)
+			menu.get_popup().index_pressed.connect(func(i): commit.call(menu.get_popup().get_item_metadata(i)))
+			inspector.add_child(menu)
 	var row := HBoxContainer.new()
 	inspector.add_child(row)
 	var key_input := LineEdit.new()
@@ -785,3 +804,30 @@ func _move(source: int, target: int, after: bool) -> void:
 	_replace(start, 0, finish - 1, lines[finish - 1].length(), "\n".join(replacement))
 	_refresh()
 	_select(dest if dest < source else dest - moved.size(), true)
+
+func _reset_property(line: int, key: String) -> void:
+	if code.text != _compiled or not _nodes.has(line):
+		return
+	var span: Dictionary = _nodes[line].props[key]
+	var row: int = span.line
+	var first: int = span.first
+	var last: int = span.last
+	var text := code.get_line(row)
+	if span.form == ",)":
+		if text.substr(last).begins_with(","):
+			last += 1
+			while last < text.length() and text[last] in [" ", "\t"]:
+				last += 1
+		elif text.left(first).strip_edges().ends_with(","):
+			first = text.rfind(",", first)
+	var lines := code.text.split("\n")
+	lines[row] = text.left(first) + text.substr(last)
+	var validator := Compiler.new()
+	var root := validator.build("\n".join(lines))
+	if not root:
+		_diagnostic(validator)
+		return
+	root.free()
+	_replace(row, first, row, last, "")
+	_refresh()
+	_select(line, false)
