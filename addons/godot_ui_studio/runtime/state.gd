@@ -6,21 +6,26 @@ signal changed(key: String, value: Variant)
 @export_storage var initial: Dictionary = {}
 var _values := {}
 var _applying := false
+var _started := false
 
 func _ready() -> void:
-	if not Engine.is_editor_hint() and _values.is_empty():
+	if not Engine.is_editor_hint() and not _started:
 		get_parent().ready.connect(_start, CONNECT_ONE_SHOT)
 
 func _start() -> void:
 	if _values.is_empty():
-		reset()
+		_values = initial.duplicate(true)
+	_started = true
+	_refresh()
 
 func reset() -> void:
 	_values = initial.duplicate(true)
+	_started = true
 	_refresh()
 
 func get_value(key: String) -> Variant:
-	return initial.get(key) if _values.is_empty() else _values.get(key)
+	var value = initial.get(key) if _values.is_empty() else _values.get(key)
+	return value.duplicate(true) if value is Array or value is Dictionary else value
 
 func set_value(key: String, value: Variant) -> void:
 	if _applying or not initial.has(key):
@@ -35,7 +40,9 @@ func set_value(key: String, value: Variant) -> void:
 	elif _values[key] == value:
 		return
 	_values[key] = value
-	_refresh()
+	# Children may provide data before the root can accept generated siblings.
+	if _started:
+		_refresh()
 	changed.emit(key, value)
 
 static func accepts(type: int, value: Variant) -> bool:

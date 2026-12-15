@@ -116,6 +116,9 @@ VStack:
 	var view := on_disk(scene).instantiate()
 	root.add_child(view)
 	var state = view.get_node("UIState")
+	var detached = state.get_value("items")
+	detached.clear()
+	check(state.get_value("items").size() == 2, "Do not expose mutable defaults or live arrays")
 	var rows := view.find_children("*", "HBoxContainer", false, false)
 	check(rows.size() == 2 and rows[1].get_child(0).text == "Ether", "Generate rows from state")
 	state.set_value("visible_title", false)
@@ -142,6 +145,11 @@ VStack:
 	var copy := on_disk(packed)
 	if not copy:
 		return
+	var early := copy.instantiate()
+	early.get_node("UIState").set_value("hp", 80)
+	root.add_child(early)
+	check(early.get_node("Text").text == "80", "Initial writes must still render controls")
+	early.free()
 	var view := copy.instantiate()
 	var state = view.get_node("UIState")
 	root.add_child(view)
