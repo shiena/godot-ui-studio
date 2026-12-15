@@ -102,6 +102,7 @@ func run() -> void:
 	verify_guides(studio)
 	verify_compare(studio)
 	verify_references(studio)
+	verify_snippets(studio)
 	verify_completion(studio)
 	verify_scripts(studio)
 	verify_script_fixes(studio)
@@ -529,3 +530,11 @@ func verify_references(studio: Studio) -> void:
 	studio.references.hide()
 	studio.references.index_pressed.emit(1)
 	check(studio.code.get_caret_line() == 2 and studio.code._back(), "Navigate reference and return")
+
+func verify_snippets(studio: Studio) -> void:
+	for key in studio.SourceEdit.SNIPPETS:
+		studio._load_text("", "VStack\n")
+		studio._command("snippet/" + key)
+		check(studio._nodes.size() >= 4, "Insert template " + key)
+		studio.code.undo()
+		check(studio.code.text == "VStack\n", "Undo a nested template")

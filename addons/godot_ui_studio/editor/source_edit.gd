@@ -9,6 +9,12 @@ const Document = preload("../language/document.gd")
 signal edit_script_requested(reference: String)
 signal command_requested(action: String)
 var edit_menu := PopupMenu.new()
+const SNIPPETS := {
+	"入力欄": 'HStack(spacing: 8):\n    Text("Name")\n    LineEdit(placeholder_text: "Name")',
+	"確認ボタン": 'HStack(spacing: 8):\n    Spacer()\n    Button("Cancel")\n    Button("OK")',
+	"カード": 'PanelContainer:\n    VStack(spacing: 8):\n        Text("Title").font_size(24)\n        Text("Description")',
+}
+
 var _commands := {}
 const EDIT_MENU := 7200
 
@@ -81,6 +87,8 @@ func _ready() -> void:
 	edit_menu.index_pressed.connect(func(i): command_requested.emit(edit_menu.get_item_metadata(i)))
 	for type in ["VStack", "HStack", "ZStack", "Padding", "Background"]:
 		add_command(type, type + " で囲む")
+	for key in SNIPPETS:
+		add_command("snippet/" + key, "挿入　" + key)
 	add_command("format", "ソースを整形　Shift+Alt+F")
 	add_command("references", "参照を一覧表示　Shift+F12")
 	add_command("rename", "名前を変更　F2")

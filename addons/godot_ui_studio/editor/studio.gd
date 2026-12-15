@@ -916,14 +916,14 @@ func _add_child_control(type: String) -> void:
 	var entry := type
 	if type in ["Text", "Button"]:
 		entry += "(\"%s\")" % type
-	code.begin_complex_operation()
+	var step := "\t" if "\t" in indent else " ".repeat(code.indent_size)
+	entry = entry.replace("    ", step).replace("\n", "\n" + indent)
+	var lines := code.text.split("\n")
 	if not node.block:
-		_replace(node.line, node.header_end, node.line, node.header_end, ":")
-	var end := code.get_line(last).length()
-	_replace(last, end, last, end, "\n" + indent + entry)
-	code.end_complex_operation()
-	_refresh()
-	_select(last + 1, true)
+		lines[node.line] = lines[node.line].insert(node.header_end, ":")
+	lines[last] += "\n" + indent + entry
+	if _apply_source("\n".join(lines), "", last + 1):
+		_select(last + 1, true)
 
 func _remove_selected() -> void:
 	if code.text != _compiled or not _nodes.has(_selected) or _selected == _compiler.doc.root.line:
@@ -1009,6 +1009,11 @@ func _drop_resource(file: String, line: int) -> void:
 
 func _command(action: String) -> void:
 	var change := Refactor.new(code.text)
+	if action.begins_with("snippet/"):
+		if _compiled != code.text:
+			_refresh()
+		_add_child_control(SourceEdit.SNIPPETS[action.get_slice("/", 1)])
+		return
 	if action == "references":
 		references.clear()
 		var hits := change.occurrences(code._cursor())
