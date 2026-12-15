@@ -1,7 +1,7 @@
 @tool
 extends Control
 
-const NAVIGATION_HINT := "ホイールで拡大縮小・中ドラッグで移動・中ダブルクリックで全体表示・右下でリサイズ"
+const I18n = preload("../i18n.gd")
 
 signal file_dropped(path: String, point: Vector2)
 
@@ -23,9 +23,7 @@ var _resize_origin := Vector2.ZERO
 var _resize_scale := 1.0
 
 func _navigation_hint() -> String:
-	if TranslationServer.get_tool_locale().begins_with("ja"):
-		return NAVIGATION_HINT
-	return "Wheel to zoom, middle-drag to pan, double middle-click to fit. Drag the lower-right corner to resize."
+	return I18n.text("Wheel to zoom, middle-drag to pan, double middle-click to fit. Drag the lower-right corner to resize.")
 
 func _ready() -> void:
 	clip_contents = true
@@ -246,7 +244,7 @@ func _draw_guides(canvas: Rect2, color: Color) -> void:
 	for y in [Vector2(outer.position.y, rect.position.y), Vector2(rect.end.y, outer.end.y)]:
 		draw_line(Vector2(mid.x, y.x), Vector2(mid.x, y.y), color, 2)
 	draw_rect(Rect2(0, 0, size.x, 46), Color(0, 0, 0, 0.8))
-	draw_string(get_theme_default_font(), Vector2(5, 16), "%d×%d  min %d×%d" % [info.rect.size.x, info.rect.size.y, info.min.x, info.min.y], HORIZONTAL_ALIGNMENT_LEFT, -1, 13)
+	draw_string(get_theme_default_font(), Vector2(5, 16), I18n.text("%d×%d  min %d×%d") % [info.rect.size.x, info.rect.size.y, info.min.x, info.min.y], HORIZONTAL_ALIGNMENT_LEFT, -1, 13)
 	draw_string(get_theme_default_font(), Vector2(5, 37), "← %d  ↑ %d  → %d  ↓ %d" % [info.before.x, info.before.y, info.after.x, info.after.y], HORIZONTAL_ALIGNMENT_LEFT, -1, 13)
 
 func capture(file: String) -> Error:

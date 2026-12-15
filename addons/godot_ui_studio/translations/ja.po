@@ -1,0 +1,1011 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Godot UI Studio\n"
+"Language: ja\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: editor/studio.gd
+msgid " (changed on disk)"
+msgstr "（外部で変更済み）"
+
+#: editor/studio.gd
+msgid " (showing the last valid preview)"
+msgstr "（プレビューは直前の表示です）"
+
+#: editor/studio.gd
+msgid "%d nodes"
+msgstr "%d 個の要素"
+
+#: editor/preview.gd
+msgid "%d×%d  min %d×%d"
+msgstr "%d×%d  最小 %d×%d"
+
+#: language/compiler.gd
+msgid "%s needs one child control and a state key."
+msgstr "%s には子コントロールが1つと状態キーが必要です。"
+
+#: editor/source_edit.gd
+msgid "'%s' is undefined. Click the light bulb or press Ctrl+. to create it."
+msgstr "「%s」は未定義です。電球をクリックするか Ctrl+. で作成できます。"
+
+#: editor/studio.gd
+msgid "1 node"
+msgstr "1 個の要素"
+
+#: editor/studio.gd
+msgid "A file cannot reference itself as a child."
+msgstr "同じファイルは子シーンにできません。"
+
+#: language/document.gd
+msgid "A modifier needs a control."
+msgstr "修飾子を付けるコントロールがありません。"
+
+#: language/compiler.gd
+msgid "A named script class already defines its script."
+msgstr "名前付きスクリプトクラスには既にスクリプトがあります。"
+
+#: language/document.gd
+msgid "Add ':' to the parent before adding children."
+msgstr "子を追加する前に、親の末尾に「:」を付けてください。"
+
+#: editor/studio.gd
+msgid "Add Child"
+msgstr "子を追加"
+
+#: language/completion.gd
+msgid "Add another .tscn or .gdui as a child."
+msgstr "別の .tscn または .gdui を子として配置します。"
+
+#: editor/studio.gd
+msgid "Applied to the preview only."
+msgstr "プレビューだけに変更を反映しました。"
+
+#: language/compiler.gd
+msgid "Cannot attach '%s' to %s."
+msgstr "「%s」を %s にアタッチできません。"
+
+#: language/compiler.gd
+msgid "Cannot compile @script '%s'. See the GDScript error in Output."
+msgstr "@script「%s」をコンパイルできません。出力パネルで GDScript のエラーを確認してください。"
+
+#: language/compiler.gd
+msgid "Cannot instantiate scene '%s'."
+msgstr "シーン「%s」をインスタンス化できません。"
+
+#: language/compiler.gd
+msgid "Cannot load scene '%s'."
+msgstr "シーン「%s」を読み込めません。"
+
+#: editor/script_workspace.gd editor/studio.gd
+msgid "Cannot open script %s"
+msgstr "スクリプト「%s」を開けません。"
+
+#: language/scene_converter.gd
+msgid "Cannot preserve the node name or path."
+msgstr "ノード名またはパスを保持できません。"
+
+#: language/scene_converter.gd
+msgid "Cannot preserve the property name '%s'."
+msgstr "プロパティ名「%s」を保持できません。"
+
+#: language/scene_converter.gd
+msgid "Cannot preserve the signal name '%s'."
+msgstr "シグナル名「%s」を保持できません。"
+
+#: language/scene_converter.gd
+msgid "Cannot preserve the value or type of property '%s'."
+msgstr "プロパティ「%s」の値または型を保持できません。"
+
+#: language/compiler.gd
+msgid "Cannot preview nested UI template."
+msgstr "子 UI のテンプレートをプレビューできません。"
+
+#: language/compiler.gd
+msgid "Cannot preview nested scene '%s' at %s."
+msgstr "子シーン「%s」を %s でプレビューできません。"
+
+#: language/scene_converter.gd
+msgid "Cannot resolve the parent node."
+msgstr "親ノードを解決できません。"
+
+#: language/scene_converter.gd
+msgid "Cannot save the arguments for signal '%s'."
+msgstr "シグナル「%s」の引数を保存できません。"
+
+#: language/scene_converter.gd
+msgid "Cannot save the value of resource property '%s.%s'."
+msgstr "リソース「%s.%s」の値を保存できません。"
+
+#: language/completion.gd
+msgid "Card"
+msgstr "カード"
+
+#: editor/studio.gd
+msgid "Check the definition of %s"
+msgstr "「%s」の定義を確認してください。"
+
+#: editor/studio.gd
+msgid "Check the value type for %s"
+msgstr "「%s」の値の型を確認してください。"
+
+#: editor/studio.gd
+msgid "Choose Handler"
+msgstr "接続メソッドを選択"
+
+#: editor/studio.gd
+msgid "Choose Script"
+msgstr "スクリプトを選択"
+
+#: editor/studio.gd
+msgid "Choose a .gd file in the project."
+msgstr "プロジェクト内の .gd ファイルを選択してください。"
+
+#: editor/studio.gd
+msgid "Choose a .gdui destination."
+msgstr "変換先には .gdui ファイルを指定してください。"
+
+#: editor/studio.gd
+msgid "Choose a .tscn destination."
+msgstr "書き出し先には .tscn ファイルを指定してください。"
+
+#: editor/studio.gd
+msgid "Choose a PNG file."
+msgstr "PNG ファイルを指定してください。"
+
+#: editor/studio.gd
+msgid "Choose a Theme resource."
+msgstr "Theme リソースを選択してください。"
+
+#: editor/studio.gd
+msgid "Choose a document with @state."
+msgstr "@state のある UI を選択してください。"
+
+#: editor/studio.gd
+msgid "Choose a new .gd path in the project."
+msgstr "プロジェクト内で未使用の .gd ファイル名を指定してください。"
+
+#: editor/studio.gd
+msgid "Choose a new .gdui file."
+msgstr "新しい .gdui ファイルを指定してください。"
+
+#: editor/studio.gd
+msgid "Click to jump to this error"
+msgstr "クリックしてエラー箇所へ移動"
+
+#: editor/studio.gd
+msgid "Code"
+msgstr "コード"
+
+#: editor/studio.gd
+msgid "Compare datasets"
+msgstr "モックデータを比較"
+
+#: editor/studio.gd
+msgid "Compare screen sizes"
+msgstr "画面サイズを比較"
+
+#: language/completion.gd
+msgid "Confirmation Buttons"
+msgstr "確認ボタン"
+
+#: language/completion.gd
+msgid "Content alignment."
+msgstr "コンテンツの配置を指定します。"
+
+#: plugin.gd
+msgid "Convert to .gdui"
+msgstr ".gdui に変換"
+
+#: editor/source_edit.gd
+msgid "Convert to Embedded Script"
+msgstr "埋め込みに変換"
+
+#: editor/studio.gd
+msgid "Could not apply change. %s"
+msgstr "変更できません。%s"
+
+#: language/compiler.gd
+msgid "Could not connect signal '%s'."
+msgstr "シグナル「%s」を接続できませんでした。"
+
+#: editor/script_workspace.gd
+msgid "Could not create the working directory."
+msgstr "作業用フォルダーを作成できません。"
+
+#: editor/studio.gd
+msgid "Could not export the scene (%s)."
+msgstr "シーンを書き出せませんでした（%s）。"
+
+#: editor/studio.gd
+msgid "Could not load file. %s"
+msgstr "読み込みに失敗しました %s"
+
+#: language/scene_converter.gd
+msgid "Could not load the scene %s"
+msgstr "シーン「%s」を読み込めませんでした。"
+
+#: editor/script_workspace.gd
+msgid "Could not merge changes automatically. Your edits are in the working file %s → %s"
+msgstr "元の定義と自動統合できません。編集内容は作業ファイル「%s」にあります。統合先は「%s」です。"
+
+#: language/compiler.gd
+msgid "Could not pack scene: %s"
+msgstr "シーンをパックできませんでした（%s）。"
+
+#: language/compiler.gd
+msgid "Could not pack the row template."
+msgstr "行のテンプレートをパックできませんでした。"
+
+#: editor/studio.gd
+msgid "Could not save the file (%s)."
+msgstr "ファイルを保存できませんでした（%s）。"
+
+#: editor/studio.gd
+msgid "Could not save the image (%s)."
+msgstr "画像を保存できませんでした（%s）。"
+
+#: editor/script_workspace.gd
+msgid "Could not save the working file %s"
+msgstr "作業ファイル「%s」を保存できません。"
+
+#: editor/source_edit.gd
+msgid "Create @script(\"%s\")  ·  %s"
+msgstr "@script(\"%s\") を作成  ·  %s"
+
+#: editor/source_edit.gd
+msgid "Create External Script %s…"
+msgstr "外部スクリプト %s を作成…"
+
+#: language/completion.gd
+msgid "Create New @script"
+msgstr "新規 @script を作成"
+
+#: language/completion.gd
+msgid "Create a copy of the child template for each array item."
+msgstr "配列の要素ごとに子のテンプレートを生成します。"
+
+#: language/completion.gd
+msgid "Create a reference to a child scene to load at runtime."
+msgstr "実行時に読み込める子シーンの参照を作成します。"
+
+#: editor/studio.gd
+msgid "Created the file but could not replace its references. %s"
+msgstr "ファイル「%s」を作成しましたが、参照は置換できませんでした。"
+
+#: editor/studio.gd
+msgid "Custom"
+msgstr "カスタム"
+
+#: editor/studio.gd importer.gd
+msgid "Default"
+msgstr "既定"
+
+#: language/completion.gd
+msgid "Default  %s"
+msgstr "既定値  %s"
+
+#: editor/studio.gd
+msgid "Delete"
+msgstr "削除"
+
+#: language/completion.gd
+msgid "Disable %s."
+msgstr "%s を無効にします。"
+
+#: language/completion.gd
+msgid "Disable button input."
+msgstr "有効にするとボタンの入力を無効にします。"
+
+#: editor/studio.gd
+msgid "Discard unsaved changes to this document?"
+msgstr "現在の未保存の変更を破棄しますか？"
+
+#: editor/source_edit.gd
+msgid "Duplicate Subtree"
+msgstr "子ツリーを複製"
+
+#: language/compiler.gd
+msgid "Duplicate connection to '%s'."
+msgstr "「%s」への接続が重複しています。"
+
+#: language/compiler.gd
+msgid "Duplicate node name '%s'."
+msgstr "ノード名「%s」が重複しています。"
+
+#: language/document.gd
+msgid "Duplicate property '%s'."
+msgstr "プロパティ「%s」が重複しています。"
+
+#: language/document.gd
+msgid "Duplicate script '%s'."
+msgstr "スクリプト「%s」が重複しています。"
+
+#: editor/source_edit.gd editor/studio.gd
+msgid "Edit Script"
+msgstr "スクリプトを編集"
+
+#: editor/source_edit.gd
+msgid "Edit UI"
+msgstr "UI を編集"
+
+#: language/scene_converter.gd
+msgid "Edit dynamic UI in the original .gdui file."
+msgstr "動的UIは元の .gdui で編集してください。"
+
+#: editor/studio.gd
+msgid "Edit preview state…"
+msgstr "状態を一時変更…"
+
+#: editor/studio.gd
+msgid "Edit script %s"
+msgstr "スクリプトを編集 %s"
+
+#: editor/studio.gd
+msgid "Embed Script"
+msgstr "スクリプトを埋め込む"
+
+#: language/completion.gd
+msgid "Embed a script in this node."
+msgstr "このノードにスクリプトを埋め込みます。"
+
+#: language/completion.gd
+msgid "Emitted when the button is pressed. Specify a method name or connection options."
+msgstr "ボタンを押すと発生します。メソッド名または接続設定を指定します。"
+
+#: language/scene_converter.gd
+msgid "Empty and inherited scenes cannot be converted."
+msgstr "空のシーンと継承シーンは変換できません。"
+
+#: language/completion.gd
+msgid "Enable %s."
+msgstr "%s を有効にします。"
+
+#: editor/studio.gd
+msgid "Enter a JSON object with the original keys."
+msgstr "元と同じキーを持つ JSON オブジェクトを入力してください。"
+
+#: editor/refactor.gd
+msgid "Enter a valid identifier. State keys use snake_case."
+msgstr "有効な識別子を入力してください。状態名は snake_case です。"
+
+#: editor/fields.gd
+msgid "Enter a value and press Enter to apply it."
+msgstr "値を入力して Enter で適用"
+
+#: editor/source_edit.gd
+msgid "Expand Properties into a Block"
+msgstr "プロパティをブロックに展開"
+
+#: language/compiler.gd
+msgid "Expected %s state for '%s'."
+msgstr "%s 型の状態を「%s」に指定してください。"
+
+#: language/document.gd
+msgid "Expected '%s'."
+msgstr "「%s」が必要です。"
+
+#: language/document.gd
+msgid "Expected @script(\"Name\"): with a valid identifier."
+msgstr "有効な識別子を使って @script(\"Name\"): と記述してください。"
+
+#: language/scene_converter.gd
+msgid "Expected a built-in Control node, got %s."
+msgstr "Control を継承する組み込みノードが必要です（%s）。"
+
+#: language/document.gd
+msgid "Expected a control or property name."
+msgstr "コントロール名またはプロパティ名を指定してください。"
+
+#: language/compiler.gd
+msgid "Expected a handler for signal '%s'."
+msgstr "シグナル「%s」の接続先メソッドを指定してください。"
+
+#: language/compiler.gd
+msgid "Expected a list of group names."
+msgstr "グループ名のリストを指定してください。"
+
+#: language/document.gd
+msgid "Expected a modifier name."
+msgstr "修飾子の名前を指定してください。"
+
+#: language/compiler.gd
+msgid "Expected a named JSON state value."
+msgstr "状態の名前と JSON 形式の値を指定してください。"
+
+#: language/compiler.gd
+msgid "Expected a project JSON file for mock data."
+msgstr "モックデータにはプロジェクト内の JSON ファイルを指定してください。"
+
+#: language/compiler.gd
+msgid "Expected a project scene path."
+msgstr "プロジェクト内のシーンのパスを指定してください。"
+
+#: language/compiler.gd
+msgid "Expected a project script path or @script name for %s."
+msgstr "%s にはプロジェクト内のスクリプトのパスか @script 名を指定してください。"
+
+#: language/document.gd
+msgid "Expected a root control."
+msgstr "ルートのコントロールを指定してください。"
+
+#: language/compiler.gd
+msgid "Expected a script name or path."
+msgstr "スクリプト名またはパスを指定してください。"
+
+#: language/compiler.gd
+msgid "Expected a unique preview name."
+msgstr "重複しないプレビュー名を指定してください。"
+
+#: language/compiler.gd
+msgid "Expected a unique resource identifier and type."
+msgstr "リソースの一意な識別子と型を指定してください。"
+
+#: language/compiler.gd
+msgid "Expected a valid quoted node name."
+msgstr "有効なノード名を引用符で囲んでください。"
+
+#: language/compiler.gd
+msgid "Expected an indented GDScript body for '%s'."
+msgstr "「%s」の GDScript 本文をインデントして記述してください。"
+
+#: language/compiler.gd
+msgid "Expected one non-empty @state block."
+msgstr "空でない @state ブロックを1つだけ記述してください。"
+
+#: language/document.gd
+msgid "Expected one unindented root control."
+msgstr "ルートのコントロールを1つだけ、インデントせずに記述してください。"
+
+#: editor/studio.gd
+msgid "Export Scene"
+msgstr "シーンを書き出す"
+
+#: editor/studio.gd
+msgid "Exported %s"
+msgstr "「%s」に書き出しました。"
+
+#: language/completion.gd
+msgid "Extend the anchors to fill the parent."
+msgstr "親の領域いっぱいにアンカーを広げます。"
+
+#: editor/source_edit.gd
+msgid "Extract Literal to @state"
+msgstr "固定値を @state に切り出す"
+
+#: editor/source_edit.gd
+msgid "Extract Subtree to .gdui…"
+msgstr "子ツリーを .gdui に切り出す…"
+
+#: editor/source_edit.gd
+msgid "Find References  Shift+F12"
+msgstr "参照を一覧表示　Shift+F12"
+
+#: editor/studio.gd
+msgid "Fit"
+msgstr "全体"
+
+#: editor/studio.gd
+msgid "Fix other syntax errors before creating a script."
+msgstr "ほかの構文エラーを修正してからスクリプトを作成してください。"
+
+#: editor/script_workspace.gd
+msgid "Fix the script indentation before opening it."
+msgstr "スクリプトのインデントを揃えてから開いてください。"
+
+#: language/completion.gd
+msgid "Font size in pixels."
+msgstr "文字の大きさをピクセル単位で指定します。"
+
+#: editor/source_edit.gd
+msgid "Format Source  Shift+Alt+F"
+msgstr "ソースを整形　Shift+Alt+F"
+
+#: editor/source_edit.gd
+msgid "Go Back"
+msgstr "前の位置に戻る"
+
+#: editor/source_edit.gd
+msgid "Go to Definition"
+msgstr "定義へ移動"
+
+#: editor/studio.gd
+msgid "Godot Scene"
+msgstr "Godot シーン"
+
+#: language/completion.gd
+msgid "Group names as an array of strings."
+msgstr "所属するグループ名を文字列の配列で指定します。"
+
+#: editor/studio.gd
+msgid "Hierarchy"
+msgstr "階層"
+
+#: language/completion.gd
+msgid "Horizontal text alignment."
+msgstr "テキストの水平方向の配置を指定します。"
+
+#: language/completion.gd
+msgid "How the control can receive keyboard or mouse focus."
+msgstr "キーボードやクリックでフォーカスを受け取る条件です。"
+
+#: editor/studio.gd
+msgid "Importing the extracted scene…"
+msgstr "切り出したファイルをインポートしています。"
+
+#: language/document.gd
+msgid "Incomplete value for '%s'."
+msgstr "「%s」の値が不完全です。"
+
+#: language/document.gd
+msgid "Inconsistent indentation in this block."
+msgstr "このブロックのインデントが揃っていません。"
+
+#: editor/source_edit.gd
+msgid "Inline Properties"
+msgstr "プロパティを1行にまとめる"
+
+#: language/completion.gd
+msgid "Input Row"
+msgstr "入力欄"
+
+#: editor/source_edit.gd
+msgid "Insert %s"
+msgstr "挿入　%s"
+
+#: editor/studio.gd
+msgid "Interact"
+msgstr "操作"
+
+#: language/compiler.gd
+msgid "Invalid connection for '%s'."
+msgstr "「%s」の接続設定が無効です。"
+
+#: language/compiler.gd
+msgid "Invalid or duplicate group name."
+msgstr "グループ名が無効か、重複しています。"
+
+#: language/compiler.gd
+msgid "Invalid or shadowed row variable '%s'."
+msgstr "行変数「%s」が無効か、外側の変数と同じ名前です。"
+
+#: language/compiler.gd
+msgid "Invalid value for '%s': %s"
+msgstr "「%s」の値が無効です（%s）。"
+
+#: editor/studio.gd
+msgid "Keep scripts with class_name in external files."
+msgstr "class_name のあるスクリプトは外部ファイルとして利用してください。"
+
+#: editor/studio.gd
+msgid "Language"
+msgstr "言語"
+
+#: editor/studio.gd
+msgid "Line %d, column %d   %s"
+msgstr "%d 行 %d 列　%s"
+
+#: language/completion.gd
+msgid "Minimum width and height reserved by the layout."
+msgstr "レイアウトで確保する最小の幅と高さです。"
+
+#: language/scene_converter.gd
+msgid "Missing GDScript source."
+msgstr "GDScript のソースがありません。"
+
+#: language/compiler.gd
+msgid "Missing method '%s' on '%s'."
+msgstr "メソッド「%s」が「%s」にありません。"
+
+#: language/compiler.gd
+msgid "Missing nested UI template."
+msgstr "子 UI のテンプレートがありません。"
+
+#: editor/studio.gd
+msgid "New"
+msgstr "新規"
+
+#: editor/refactor.gd
+msgid "Only nodes with literal names can be duplicated."
+msgstr "固定のノード名だけを複製できます。"
+
+#: language/scene_converter.gd
+msgid "Only the scene root can own nodes."
+msgstr "シーンルート以外の所有者には対応していません。"
+
+#: editor/studio.gd
+msgid "Open"
+msgstr "開く"
+
+#: editor/source_edit.gd
+msgid "Open Script"
+msgstr "スクリプトを開く"
+
+#: plugin.gd
+msgid "Open in UI Studio"
+msgstr "UI Studio で開く"
+
+#: editor/refactor.gd
+msgid "Place the caret on a literal to bind it."
+msgstr "バインドする固定値にカーソルを合わせてください。"
+
+#: editor/refactor.gd editor/studio.gd
+msgid "Place the caret on a name."
+msgstr "名前にカーソルを合わせてください。"
+
+#: editor/studio.gd
+msgid "Preview"
+msgstr "プレビュー"
+
+#: editor/studio.gd
+msgid "Preview options"
+msgstr "プレビュー設定"
+
+#: editor/studio.gd
+msgid "Preview state (JSON)"
+msgstr "プレビューの状態（JSON）"
+
+#: editor/studio.gd
+msgid "Properties"
+msgstr "プロパティ"
+
+#: language/document.gd
+msgid "Properties belong inside a control block."
+msgstr "プロパティはコントロールのブロック内に記述してください。"
+
+#: editor/studio.gd
+msgid "Property"
+msgstr "プロパティ名"
+
+#: language/completion.gd
+msgid "Range  %s … %s%s"
+msgstr "範囲  %s … %s%s"
+
+#: language/completion.gd
+msgid "Read a state value. Supported inputs can also update it."
+msgstr "状態の値を参照します。対応する入力から状態も更新できます。"
+
+#: editor/studio.gd
+msgid "Remove the override and restore the default"
+msgstr "指定を削除して既定値に戻す"
+
+#: editor/source_edit.gd
+msgid "Remove unused @script '%s'"
+msgstr "未使用の @script「%s」を削除"
+
+#: editor/studio.gd
+msgid "Rename"
+msgstr "名前を変更"
+
+#: editor/source_edit.gd
+msgid "Rename  F2"
+msgstr "名前を変更　F2"
+
+#: editor/studio.gd
+msgid "Reset preview state"
+msgstr "状態をリセット"
+
+#: editor/studio.gd
+msgid "Reset theme"
+msgstr "元のテーマに戻す"
+
+#: editor/studio.gd
+msgid "Restored unsaved edits."
+msgstr "未保存の編集を復元しました。"
+
+#: language/completion.gd
+msgid "Root node"
+msgstr "ルートノード"
+
+#: editor/studio.gd
+msgid "Save"
+msgstr "保存"
+
+#: editor/studio.gd
+msgid "Save As"
+msgstr "別名保存"
+
+#: editor/studio.gd
+msgid "Save PNG…"
+msgstr "PNG を保存…"
+
+#: editor/source_edit.gd
+msgid "Save as External Script…"
+msgstr "外部スクリプトに保存…"
+
+#: editor/studio.gd
+msgid "Save the .gdui file in the project first."
+msgstr "先にプロジェクト内に .gdui を保存してください。"
+
+#: language/scene_converter.gd
+msgid "Save the embedded resource for '%s' in an external file."
+msgstr "「%s」の組み込みリソースを外部ファイルに保存してください。"
+
+#: editor/studio.gd
+msgid "Saved %s"
+msgstr "「%s」に保存しました。"
+
+#: language/compiler.gd
+msgid "Scene or row nesting exceeds 32 levels."
+msgstr "シーンまたは行のネストが32階層を超えています。"
+
+#: editor/source_edit.gd
+msgid "Script"
+msgstr "スクリプト"
+
+#: editor/refactor.gd
+msgid "Select a child node to duplicate."
+msgstr "複製する子ノードを選択してください。"
+
+#: editor/refactor.gd editor/studio.gd
+msgid "Select a child node to extract."
+msgstr "切り出す子ノードを選択してください。"
+
+#: editor/refactor.gd
+msgid "Select a container with children and no explicit properties."
+msgstr "子があり、プロパティを指定していないコンテナを選んでください。"
+
+#: editor/refactor.gd
+msgid "Select a node with properties."
+msgstr "プロパティのあるノードを選択してください。"
+
+#: editor/studio.gd
+msgid "Select a state key, embedded script name or explicit node name."
+msgstr "状態名、埋め込みスクリプト名、または明示したノード名を選んでください。"
+
+#: editor/refactor.gd
+msgid "Select a vertical or horizontal container."
+msgstr "縦または横のコンテナを選択してください。"
+
+#: editor/refactor.gd
+msgid "Select consecutive nodes with the same parent."
+msgstr "同じ親を持つ連続したノードを選択してください。"
+
+#: editor/refactor.gd
+msgid "Select the first line of a node."
+msgstr "ノードの先頭行を選択してください。"
+
+#: language/completion.gd
+msgid "Show or hide this node and its children."
+msgstr "このノードと子を表示するかどうかを切り替えます。"
+
+#: language/completion.gd
+msgid "Show the child template only when the condition is true."
+msgstr "真偽値が true のときだけ子のテンプレートを表示します。"
+
+#: language/scene_converter.gd
+msgid "Signal '%s' conflicts with a property."
+msgstr "シグナル「%s」がプロパティと重複しています。"
+
+#: language/completion.gd
+msgid "Signal target"
+msgstr "シグナル接続先"
+
+#: editor/studio.gd
+msgid "Size and parent distances"
+msgstr "サイズと親までの距離"
+
+#: editor/studio.gd
+msgid "Skipped unused scripts %s"
+msgstr "未参照のため除外したスクリプト %s"
+
+#: language/completion.gd
+msgid "Snippet · %s"
+msgstr "スニペット・%s"
+
+#: editor/studio.gd
+msgid "Source"
+msgstr "ソース"
+
+#: language/completion.gd
+msgid "Space between children in pixels."
+msgstr "コンテナ内の要素の間隔をピクセル単位で指定します。"
+
+#: language/scene_converter.gd
+msgid "Specify a path to an external scene."
+msgstr "外部シーンのパスが必要です。"
+
+#: editor/refactor.gd
+msgid "Specify an explicit node name and a valid new name."
+msgstr "明示したノード名と有効な新しい名前が必要です。"
+
+#: editor/studio.gd
+msgid "Split"
+msgstr "分割"
+
+#: language/completion.gd
+msgid "State"
+msgstr "状態"
+
+#: editor/studio.gd
+msgid "Stop"
+msgstr "停止"
+
+#: editor/source_edit.gd
+msgid "Switch Stack Direction"
+msgstr "縦と横を切り替え"
+
+#: language/completion.gd
+msgid "Text color."
+msgstr "文字の表示色を指定します。"
+
+#: language/completion.gd
+msgid "Text displayed by the control."
+msgstr "コントロールに表示する文字列です。"
+
+#: editor/studio.gd
+msgid "The file changed on disk. Save a copy or reopen it."
+msgstr "外部で変更されました。別名保存するか、開き直してください。"
+
+#: language/completion.gd
+msgid "The font used to draw the text."
+msgstr "テキストの描画に使うフォントです。"
+
+#: language/compiler.gd
+msgid "The name UIState is reserved for the state controller."
+msgstr "UIState は状態管理ノードの予約名です。"
+
+#: language/completion.gd
+msgid "The node name. You can use it in a signal target path."
+msgstr "ノードの名前です。シグナルの接続先のパスにも使えます。"
+
+#: editor/studio.gd
+msgid "The references changed. Try again."
+msgstr "参照が変わりました。作成をやり直してください。"
+
+#: language/completion.gd
+msgid "The script attached to this node."
+msgstr "このノードにアタッチするスクリプトを指定します。"
+
+#: language/compiler.gd
+msgid "The script did not retain the value of '%s'."
+msgstr "スクリプトが「%s」の値を保持しませんでした。"
+
+#: editor/studio.gd
+msgid "The source changed. Try again."
+msgstr "ソースが変更されました。もう一度操作してください。"
+
+#: editor/studio.gd
+msgid "Theme"
+msgstr "テーマ"
+
+#: language/completion.gd
+msgid "Theme default  %s"
+msgstr "テーマの既定値  %s"
+
+#: editor/studio.gd
+msgid "This file is open in another tab."
+msgstr "別のタブで開いているファイルです。"
+
+#: editor/refactor.gd
+msgid "This name is already in use."
+msgstr "すでに使用されている名前です。"
+
+#: editor/source_edit.gd
+msgid "This script is unused and will be omitted from the exported scene."
+msgstr "このスクリプトは参照されていません。シーンへの書き出し時に除外されます。"
+
+#: editor/refactor.gd
+msgid "This subtree cannot stand alone. %s"
+msgstr "単独で利用できないため切り出せません　%s"
+
+#: language/completion.gd
+msgid "Toggle the pressed state on each click."
+msgstr "クリックするたびに押下状態を切り替えます。"
+
+#: editor/studio.gd
+msgid "Try the controls. Stop to restore the original state."
+msgstr "プレビューで入力を試す。終了すると初期状態に戻ります。"
+
+#: editor/studio.gd
+msgid "Try theme…"
+msgstr "テーマを試す…"
+
+#: plugin.gd
+msgid "UI Studio has unsaved changes."
+msgstr "UI Studio に未保存の変更があります。"
+
+#: language/compiler.gd
+msgid "Undefined @script '%s'."
+msgstr "@script「%s」が未定義です。"
+
+#: language/document.gd
+msgid "Unexpected text."
+msgstr "予期しないテキストがあります。"
+
+#: language/compiler.gd
+msgid "Unknown connection option '%s'."
+msgstr "不明な接続オプション「%s」です。"
+
+#: language/compiler.gd
+msgid "Unknown or incompatible binding '%s' for '%s'."
+msgstr "バインド「%s」が未定義か、「%s」と型が一致しません。"
+
+#: language/compiler.gd
+msgid "Unknown or incompatible preview value for '%s'."
+msgstr "プレビューの「%s」が未定義か、値の型が一致しません。"
+
+#: language/document.gd
+msgid "Unknown or incomplete directive."
+msgstr "ディレクティブが不明か、記述が不完全です。"
+
+#: language/compiler.gd
+msgid "Unknown property '%s' on %s."
+msgstr "プロパティ「%s」は %s にありません。"
+
+#: language/compiler.gd
+msgid "Unknown signal target '%s'."
+msgstr "シグナルの接続先「%s」が見つかりません。"
+
+#: language/compiler.gd
+msgid "Unsupported node type '%s'."
+msgstr "ノード型「%s」には対応していません。"
+
+#: language/compiler.gd
+msgid "Unsupported resource type '%s'."
+msgstr "リソース型「%s」には対応していません。"
+
+#: editor/studio.gd
+msgid "Unsupported resource type."
+msgstr "このリソースの種類には対応していません。"
+
+#: language/scene_converter.gd
+msgid "Unsupported target or flags for signal '%s'."
+msgstr "シグナル「%s」の接続先またはフラグに対応していません。"
+
+#: language/compiler.gd
+msgid "Unsupported value for %s.%s."
+msgstr "%s.%s の値には対応していません。"
+
+#: language/scene_converter.gd
+msgid "Unsupported value for property '%s' (%s)."
+msgstr "プロパティ「%s」の値（%s）には対応していません。"
+
+#: editor/studio.gd
+msgid "Untitled"
+msgstr "無題"
+
+#: editor/studio.gd
+msgid "Unused scripts %s"
+msgstr "未使用のスクリプト %s"
+
+#: editor/source_edit.gd
+msgid "Unwrap Container"
+msgstr "コンテナを解除"
+
+#: language/compiler.gd
+msgid "Use scene references as children and keep their original scripts."
+msgstr "シーン参照は子ノードとして配置し、元のスクリプトを保持してください。"
+
+#: editor/studio.gd
+msgid "Value"
+msgstr "値"
+
+#: language/completion.gd
+msgid "Vertical text alignment."
+msgstr "テキストの垂直方向の配置を指定します。"
+
+#: editor/preview.gd
+msgid "Wheel to zoom, middle-drag to pan, double middle-click to fit. Drag the lower-right corner to resize."
+msgstr "ホイールで拡大縮小・中ドラッグで移動・中ダブルクリックで全体表示・右下でリサイズ"
+
+#: language/completion.gd
+msgid "Whether the toggle button is pressed."
+msgstr "トグルボタンが押されているかどうかを指定します。"
+
+#: editor/source_edit.gd
+msgid "Wrap in %s"
+msgstr "%s で囲む"
+
+#: language/compiler.gd
+msgid "array"
+msgstr "配列"
+
+#: language/compiler.gd
+msgid "boolean"
+msgstr "真偽値"
+
+#: language/compiler.gd
+msgid "full_rect expects a boolean on a Control."
+msgstr "full_rect は Control に真偽値で指定してください。"

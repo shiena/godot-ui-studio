@@ -1,6 +1,7 @@
 @tool
 extends RefCounted
 
+const I18n = preload("../i18n.gd")
 const UIState = preload("../runtime/state.gd")
 const Document = preload("document.gd")
 const THEME_PREFIXES := ["theme_override_constants/", "theme_override_font_sizes/", "theme_override_colors/",
@@ -41,23 +42,23 @@ func build(source: String, preview := true) -> Control:
 			continue
 		var block: Dictionary = doc.scripts[id]
 		if not block.indent or block.source.strip_edges().is_empty():
-			_error(block.line, "Expected an indented GDScript body for '%s'." % id)
+			_error(block.line, I18n.text("Expected an indented GDScript body for '%s'.") % id)
 			return null
 		var script := Document.compile_script(id, block.source)
 		if not script:
-			_error(block.line, "Cannot compile @script '%s'. See the GDScript error in Output." % id)
+			_error(block.line, I18n.text("Cannot compile @script '%s'. See the GDScript error in Output.") % id)
 			return null
 		_embedded[id] = script
 	for section in doc.sections:
 		if section.type == "state":
 			if section.args or _initial or section.props.is_empty():
-				_error(section.line, "Expected one non-empty @state block.")
+				_error(section.line, I18n.text("Expected one non-empty @state block."))
 				return null
 			for key in section.props:
 				var span: Dictionary = section.props[key]
 				var value = data_literal(span.raw)
 				if value == null or not key.is_valid_identifier():
-					_error(span.line, "Expected a named JSON state value.")
+					_error(span.line, I18n.text("Expected a named JSON state value."))
 					return null
 				_initial[key] = value
 		elif section.type == "resource":
@@ -75,7 +76,7 @@ func build(source: String, preview := true) -> Control:
 		_wire(root, preview)
 	if doc.error.is_empty() and _initial:
 		if root.has_node("UIState"):
-			_error(doc.root.line, "The name UIState is reserved for the state controller.")
+			_error(doc.root.line, I18n.text("The name UIState is reserved for the state controller."))
 		else:
 			var state := UIState.new()
 			state.name = "UIState"
@@ -98,7 +99,7 @@ func build(source: String, preview := true) -> Control:
 func _read_preview(section: Dictionary) -> void:
 	var label = _string_value(section.args.get("text", {}).get("raw", ""))
 	if section.args.size() != 1 or not label is String or label.is_empty() or label in preview_names:
-		_error(section.line, "Expected a unique preview name.")
+		_error(section.line, I18n.text("Expected a unique preview name."))
 		return
 	preview_names.append(label)
 	for key in section.props:
@@ -107,12 +108,12 @@ func _read_preview(section: Dictionary) -> void:
 		if raw.begins_with("mock(") and raw.ends_with(")"):
 			var path = _string_value(raw.trim_prefix("mock(").trim_suffix(")"))
 			if not path is String or not path.begins_with("res://") or path.simplify_path() != path or path.get_extension() != "json" or not FileAccess.file_exists(path):
-				_error(span.line, "Expected a project JSON file for mock data.")
+				_error(span.line, I18n.text("Expected a project JSON file for mock data."))
 				return
 			raw = FileAccess.get_file_as_string(path).strip_edges()
 		var value = data_literal(raw)
 		if not _initial.has(key) or not UIState.accepts(typeof(_initial[key]), value):
-			_error(span.line, "Unknown or incompatible preview value for '%s'." % key)
+			_error(span.line, I18n.text("Unknown or incompatible preview value for '%s'.") % key)
 			return
 		if preview_name == label:
 			_initial[key] = value
@@ -126,14 +127,14 @@ func pack(source: String) -> PackedScene:
 	root.free()
 	controls.clear()
 	if result != OK:
-		_error(doc.root.line, "Could not pack scene: %s" % error_string(result))
+		_error(doc.root.line, I18n.text("Could not pack scene: %s") % error_string(result))
 		return null
 	return packed
 
 # Reconstruct only native properties. Instantiating the scene would run tool scripts.
 func _preview_scene(scene: PackedScene, line: int, depth := 0) -> Node:
 	if depth > 32:
-		_error(line, "Scene or row nesting exceeds 32 levels.")
+		_error(line, I18n.text("Scene or row nesting exceeds 32 levels."))
 		return null
 	var state := scene.get_state()
 	var nodes := {}
@@ -148,7 +149,7 @@ func _preview_scene(scene: PackedScene, line: int, depth := 0) -> Node:
 		elif ClassDB.is_parent_class(type, "Node") and ClassDB.can_instantiate(type) and ClassDB.class_get_api_type(type) == ClassDB.API_CORE:
 			node = ClassDB.instantiate(type)
 		if not node or (i > 0 and not nodes.has(state.get_node_path(i, true))):
-			_error(line, "Cannot preview nested scene '%s' at %s." % [scene.resource_path, path])
+			_error(line, I18n.text("Cannot preview nested scene '%s' at %s.") % [scene.resource_path, path])
 			if node:
 				node.free()
 			if nodes.has(^"."):
@@ -173,7 +174,7 @@ func _preview_scene(scene: PackedScene, line: int, depth := 0) -> Node:
 				var block: Dictionary = value.duplicate()
 				if not block.get("scene") is PackedScene:
 					nodes[^"."].free()
-					_error(line, "Missing nested UI template.")
+					_error(line, I18n.text("Missing nested UI template."))
 					return null
 				var template := _preview_scene(block.scene, line, depth + 1)
 				var packed := PackedScene.new()
@@ -181,7 +182,7 @@ func _preview_scene(scene: PackedScene, line: int, depth := 0) -> Node:
 					if template:
 						template.free()
 					nodes[^"."].free()
-					_error(line, "Cannot preview nested UI template.")
+					_error(line, I18n.text("Cannot preview nested UI template."))
 					return null
 				template.free()
 				block.scene = packed
@@ -196,15 +197,15 @@ func _preview_scene(scene: PackedScene, line: int, depth := 0) -> Node:
 func _instance(node: Dictionary) -> Node:
 	var path = _string_value(node.props.get("scene", {}).get("raw", ""))
 	if not path is String or not path.begins_with("res://") or not ResourceLoader.exists(path, "PackedScene"):
-		_error(node.line, "Expected a project scene path.")
+		_error(node.line, I18n.text("Expected a project scene path."))
 		return null
 	var scene := load(path) as PackedScene
 	if not scene:
-		_error(node.line, "Cannot load scene '%s'." % path)
+		_error(node.line, I18n.text("Cannot load scene '%s'.") % path)
 		return null
 	var result := _preview_scene(scene, node.line) if _preview else scene.instantiate(PackedScene.GEN_EDIT_STATE_INSTANCE)
 	if not result:
-		_error(node.line, "Cannot instantiate scene '%s'." % path)
+		_error(node.line, I18n.text("Cannot instantiate scene '%s'.") % path)
 	elif node.type == "Placeholder":
 		result.set_scene_instance_load_placeholder(true)
 	return result
@@ -216,7 +217,7 @@ func _build_node(node: Dictionary, parent: Node, root: Control) -> Node:
 	var custom_path := ""
 	var is_scene: bool = node.type in ["Scene", "Placeholder"]
 	if is_scene and (not parent or node.props.has("script")):
-		_error(node.line, "Use scene references as children and keep their original scripts.")
+		_error(node.line, I18n.text("Use scene references as children and keep their original scripts."))
 		return null
 	if not is_scene and not ClassDB.class_exists(type):
 		for entry in ProjectSettings.get_global_class_list():
@@ -229,7 +230,7 @@ func _build_node(node: Dictionary, parent: Node, root: Control) -> Node:
 			break
 	var required := "Node" if parent else "Control"
 	if not is_scene and (not ClassDB.is_parent_class(type, required) or not ClassDB.can_instantiate(type) or not ClassDB.is_class_enabled(type) or ClassDB.class_get_api_type(type) != ClassDB.API_CORE):
-		_error(node.line, "Unsupported node type '%s'." % node.type)
+		_error(node.line, I18n.text("Unsupported node type '%s'.") % node.type)
 		return null
 	var control: Node = _instance(node) if is_scene else ClassDB.instantiate(type)
 	if not control:
@@ -261,7 +262,7 @@ func _build_node(node: Dictionary, parent: Node, root: Control) -> Node:
 		_collect_exports(_scripts[control], properties)
 	if custom_path != "":
 		if node.props.has("script"):
-			_error(node.line, "A named script class already defines its script.")
+			_error(node.line, I18n.text("A named script class already defines its script."))
 			return control
 		_read_script(control, {"raw": JSON.stringify(custom_path), "line": node.line}, properties)
 		if not doc.error.is_empty():
@@ -289,13 +290,13 @@ func _block(node: Dictionary, parent: Node, root: Control) -> Node:
 	var key: String = node.props.get("items" if repeat else "test", {}).get("raw", "")
 	var item: String = node.props.get("item", {}).get("raw", "item")
 	if not parent or node.children.size() != 1 or node.props.size() != (2 if repeat and node.props.has("item") else 1):
-		_error(node.line, "%s needs one child control and a state key." % node.type)
+		_error(node.line, I18n.text("%s needs one child control and a state key.") % node.type)
 		return null
 	if not item.is_valid_identifier() or (repeat and (item in _locals or _initial.has(item))):
-		_error(node.line, "Invalid or shadowed row variable '%s'." % item)
+		_error(node.line, I18n.text("Invalid or shadowed row variable '%s'.") % item)
 		return null
 	if not _is_local(key) and typeof(_initial.get(key)) != (TYPE_ARRAY if repeat else TYPE_BOOL):
-		_error(node.line, "Expected %s state for '%s'." % ["array" if repeat else "boolean", key])
+		_error(node.line, I18n.text("Expected %s state for '%s'.") % [I18n.text("array") if repeat else I18n.text("boolean"), key])
 		return null
 
 	# Compile an independent scene so each row has its own handlers and script instances.
@@ -320,7 +321,7 @@ func _block(node: Dictionary, parent: Node, root: Control) -> Node:
 	var result := scene.pack(view)
 	view.free()
 	if result != OK:
-		_error(node.line, "Could not pack the row template.")
+		_error(node.line, I18n.text("Could not pack the row template."))
 		return null
 	var marker := Node.new()
 	marker.name = node.type
@@ -348,23 +349,23 @@ static func common_script_base(refs: Array) -> String:
 func _read_script(control: Node, span: Dictionary, properties: Dictionary) -> void:
 	var path: String = span.raw
 	if path.is_empty():
-		_error(span.line, "Expected a script name or path.")
+		_error(span.line, I18n.text("Expected a script name or path."))
 		return
 	var script: Script
 	if path.is_valid_identifier():
 		script = _embedded.get(path)
 		if not script:
-			_error(span.line, "Undefined @script '%s'." % path)
+			_error(span.line, I18n.text("Undefined @script '%s'.") % path)
 			return
 	else:
 		var file = _string_value(path)
 		if not file is String or not file.begins_with("res://") or not ResourceLoader.exists(file, "Script"):
-			_error(span.line, "Expected a project script path or @script name for %s." % control.get_class())
+			_error(span.line, I18n.text("Expected a project script path or @script name for %s.") % control.get_class())
 			return
 		path = file
 		script = load(path) as Script
 	if not script or script.is_abstract() or not ClassDB.is_parent_class(control.get_class(), script.get_instance_base_type()):
-		_error(span.line, "Cannot attach '%s' to %s." % [path, control.get_class()])
+		_error(span.line, I18n.text("Cannot attach '%s' to %s.") % [path, control.get_class()])
 		return
 	_scripts[control] = script
 	_collect_exports(script, properties)
@@ -382,16 +383,16 @@ func _apply(control: Node, root: Control, key: String, span: Dictionary, propert
 	var raw: String = span.raw
 	if key == "full_rect":
 		if not control is Control or raw not in ["true", "false"]:
-			_error(span.line, "full_rect expects a boolean on a Control.")
+			_error(span.line, I18n.text("full_rect expects a boolean on a Control."))
 		return
 	if key == "groups":
 		var groups = data_literal(raw)
 		if not groups is Array:
-			_error(span.line, "Expected a list of group names.")
+			_error(span.line, I18n.text("Expected a list of group names."))
 			return
 		for group in groups:
 			if not group is String or group.is_empty() or control.is_in_group(group):
-				_error(span.line, "Invalid or duplicate group name.")
+				_error(span.line, I18n.text("Invalid or duplicate group name."))
 				return
 			control.add_to_group(group, true)
 		return
@@ -401,7 +402,7 @@ func _apply(control: Node, root: Control, key: String, span: Dictionary, propert
 		if not entries is Array:
 			entries = [entries]
 		if entries.is_empty():
-			_error(span.line, "Expected a handler for signal '%s'." % key)
+			_error(span.line, I18n.text("Expected a handler for signal '%s'.") % key)
 		for item in entries:
 			var spec: Dictionary = item if item is Dictionary else {"method": item}
 			var method = spec.get("method")
@@ -411,10 +412,10 @@ func _apply(control: Node, root: Control, key: String, span: Dictionary, propert
 			var flags = spec.get("flags", 0)
 			for option in spec:
 				if option not in ["method", "target", "bind", "unbind", "flags"]:
-					_error(span.line, "Unknown connection option '%s'." % option)
+					_error(span.line, I18n.text("Unknown connection option '%s'.") % option)
 					return
 			if not method is String or not method.is_valid_identifier() or not target is String or target.is_empty() or not binds is Array or not skip is int or skip < 0 or not flags is int or flags < 0 or flags & ~15:
-				_error(span.line, "Invalid connection for '%s'." % key)
+				_error(span.line, I18n.text("Invalid connection for '%s'.") % key)
 				return
 			_signals.append({"control": control, "signal": key, "method": method, "line": span.line,
 				"target": target, "bind": binds, "unbind": skip, "flags": flags | Object.CONNECT_PERSIST})
@@ -423,11 +424,11 @@ func _apply(control: Node, root: Control, key: String, span: Dictionary, propert
 	if key == "name":
 		var node_name = _string_value(raw)
 		if typeof(node_name) != TYPE_STRING or node_name == "" or node_name.validate_node_name() != node_name:
-			_error(span.line, "Expected a valid quoted node name.")
+			_error(span.line, I18n.text("Expected a valid quoted node name."))
 		else:
 			control.name = node_name
 			if str(control.name) != node_name:
-				_error(span.line, "Duplicate node name '%s'." % node_name)
+				_error(span.line, I18n.text("Duplicate node name '%s'.") % node_name)
 		return
 	if not properties.has(path):
 		for prefix in THEME_PREFIXES:
@@ -435,7 +436,7 @@ func _apply(control: Node, root: Control, key: String, span: Dictionary, propert
 				path = prefix + key
 				break
 	if not properties.has(path):
-		_error(span.line, "Unknown property '%s' on %s." % [key, control.get_class()])
+		_error(span.line, I18n.text("Unknown property '%s' on %s.") % [key, control.get_class()])
 		return
 	var info: Dictionary = properties[path]
 	if _is_local(raw):
@@ -444,7 +445,7 @@ func _apply(control: Node, root: Control, key: String, span: Dictionary, propert
 		var state_key := raw.trim_prefix("bind(").trim_suffix(")").strip_edges()
 		var initial = _initial.get(state_key)
 		if info.usage & PROPERTY_USAGE_SCRIPT_VARIABLE or (not _is_local(state_key) and (initial == null or (info.type != TYPE_STRING and not UIState.accepts(info.type, initial)))):
-			_error(span.line, "Unknown or incompatible binding '%s' for '%s'." % [state_key, path])
+			_error(span.line, I18n.text("Unknown or incompatible binding '%s' for '%s'.") % [state_key, path])
 			return
 		var bindings: Dictionary = control.get_meta(&"_gdui_bindings", {})
 		bindings[path] = {"key": state_key, "type": info.type}
@@ -452,7 +453,7 @@ func _apply(control: Node, root: Control, key: String, span: Dictionary, propert
 		return
 	var value = _value(raw, info)
 	if value == null:
-		_error(span.line, "Invalid value for '%s': %s" % [key, raw])
+		_error(span.line, I18n.text("Invalid value for '%s': %s") % [key, raw])
 		return
 	if info.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
 		_exports.append({"node": control, "path": path, "value": value, "line": span.line})
@@ -463,10 +464,10 @@ func _create_resource(section: Dictionary) -> void:
 	var id = _string_value(section.args.get("text", {}).get("raw", ""))
 	var type = _string_value(section.args.get("type", {}).get("raw", ""))
 	if section.args.size() != 2 or not id is String or not id.is_valid_identifier() or _resources.has(id):
-		_error(section.line, "Expected a unique resource identifier and type.")
+		_error(section.line, I18n.text("Expected a unique resource identifier and type."))
 		return
 	if not type is String or not ClassDB.is_parent_class(type, "Resource") or ClassDB.is_parent_class(type, "Script") or ClassDB.is_parent_class(type, "PackedScene") or ClassDB.class_get_api_type(type) != ClassDB.API_CORE or not ClassDB.can_instantiate(type):
-		_error(section.line, "Unsupported resource type '%s'." % type)
+		_error(section.line, I18n.text("Unsupported resource type '%s'.") % type)
 		return
 	var resource: Resource = ClassDB.instantiate(type)
 	for key in section.props:
@@ -478,7 +479,7 @@ func _create_resource(section: Dictionary) -> void:
 				break
 		var value = _value(span.raw, info) if info and key != "script" else null
 		if value == null:
-			_error(span.line, "Unsupported value for %s.%s." % [type, key])
+			_error(span.line, I18n.text("Unsupported value for %s.%s.") % [type, key])
 			return
 		resource.set(key, value)
 	_resources[id] = resource
@@ -636,11 +637,11 @@ func _wire(root: Control, preview: bool) -> void:
 		var path := NodePath(binding.target)
 		var target := root.get_node_or_null(path) if not path.is_absolute() and not path.get_subname_count() else null
 		if not target or (target != root and not root.is_ancestor_of(target)):
-			_error(binding.line, "Unknown signal target '%s'." % binding.target)
+			_error(binding.line, I18n.text("Unknown signal target '%s'.") % binding.target)
 			return
 		var script: Script = _scripts.get(target)
 		if not target.has_method(binding.method) and not (script and script.has_script_method(binding.method)):
-			_error(binding.line, "Missing method '%s' on '%s'." % [binding.method, binding.target])
+			_error(binding.line, I18n.text("Missing method '%s' on '%s'.") % [binding.method, binding.target])
 			return
 		var callback := Callable(target, binding.method)
 		if binding.bind:
@@ -649,7 +650,7 @@ func _wire(root: Control, preview: bool) -> void:
 			callback = callback.unbind(binding.unbind)
 		var identity := [binding.control, binding.signal, target, binding.method]
 		if seen.has(identity):
-			_error(binding.line, "Duplicate connection to '%s'." % binding.method)
+			_error(binding.line, I18n.text("Duplicate connection to '%s'.") % binding.method)
 			return
 		seen[identity] = true
 		binding.callback = callback
@@ -660,12 +661,12 @@ func _wire(root: Control, preview: bool) -> void:
 	for entry in _exports:
 		entry.node.set(entry.path, entry.value)
 		if not is_same_or_equal(entry.node.get(entry.path), entry.value):
-			_error(entry.line, "The script did not retain the value of '%s'." % entry.path)
+			_error(entry.line, I18n.text("The script did not retain the value of '%s'.") % entry.path)
 			return
 	for binding in _signals:
 		var result: Error = binding.control.connect(binding.signal, binding.callback, binding.flags)
 		if result != OK:
-			_error(binding.line, "Could not connect signal '%s'." % binding.signal)
+			_error(binding.line, I18n.text("Could not connect signal '%s'.") % binding.signal)
 			return
 
 func _error(line: int, message: String) -> void:

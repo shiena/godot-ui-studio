@@ -1,6 +1,7 @@
 @tool
 extends EditorImportPlugin
 
+const I18n = preload("i18n.gd")
 const Compiler = preload("language/compiler.gd")
 
 func _get_importer_name() -> String:
@@ -25,7 +26,7 @@ func _get_preset_count() -> int:
 	return 1
 
 func _get_preset_name(_index: int) -> String:
-	return "Default"
+	return I18n.text("Default")
 
 func _get_import_options(_path: String, _index: int) -> Array[Dictionary]:
 	return []

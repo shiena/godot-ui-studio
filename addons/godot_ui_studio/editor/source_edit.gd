@@ -1,6 +1,8 @@
 @tool
 extends CodeEdit
 
+const I18n = preload("../i18n.gd")
+
 signal file_dropped(path: String, point: Vector2)
 
 const Completion = preload("../language/completion.gd")
@@ -92,19 +94,19 @@ func _ready() -> void:
 	get_menu().add_child(edit_menu)
 	edit_menu.index_pressed.connect(func(i): command_requested.emit(edit_menu.get_item_metadata(i)))
 	for type in ["VStack", "HStack", "ZStack", "Padding", "Background"]:
-		add_command(type, type + " で囲む")
+		add_command(type, I18n.text("Wrap in %s") % type)
 	for key in SNIPPETS:
-		add_command("snippet/" + key, "挿入　" + key)
-	add_command("format", "ソースを整形　Shift+Alt+F")
-	add_command("references", "参照を一覧表示　Shift+F12")
-	add_command("rename", "名前を変更　F2")
-	add_command("state", "固定値を @state に切り出す")
-	add_command("inline", "プロパティを1行にまとめる")
-	add_command("block", "プロパティをブロックに展開")
-	add_command("component", "子ツリーを .gdui に切り出す…")
-	add_command("duplicate", "子ツリーを複製")
-	add_command("unwrap", "コンテナを解除")
-	add_command("switch", "縦と横を切り替え")
+		add_command("snippet/" + key, I18n.text("Insert %s") % Completion.snippet_name(key))
+	add_command("format", I18n.text("Format Source  Shift+Alt+F"))
+	add_command("references", I18n.text("Find References  Shift+F12"))
+	add_command("rename", I18n.text("Rename  F2"))
+	add_command("state", I18n.text("Extract Literal to @state"))
+	add_command("inline", I18n.text("Inline Properties"))
+	add_command("block", I18n.text("Expand Properties into a Block"))
+	add_command("component", I18n.text("Extract Subtree to .gdui…"))
+	add_command("duplicate", I18n.text("Duplicate Subtree"))
+	add_command("unwrap", I18n.text("Unwrap Container"))
+	add_command("switch", I18n.text("Switch Stack Direction"))
 	_actions.id_pressed.connect(_menu_command)
 	focus_exited.connect(_dismiss)
 	EditorInterface.get_resource_filesystem().filesystem_changed.connect(completion.invalidate_files)
@@ -273,8 +275,8 @@ func _get_tooltip(at_position: Vector2) -> String:
 	if _issues.has(line):
 		var issue: Dictionary = _issues[line]
 		if issue.unused:
-			return "このスクリプトは参照されていません。シーンへの書き出し時に除外されます。"
-		return "「%s」は未定義です。電球をクリックするか Ctrl+. で作成できます。" % issue.id
+			return I18n.text("This script is unused and will be omitted from the exported scene.")
+		return I18n.text("'%s' is undefined. Click the light bulb or press Ctrl+. to create it.") % issue.id
 	var pos := get_line_column_at_pos(at_position, false, false)
 	if pos.y >= 0 and pos.x >= 0 and at_position.x > get_total_gutter_width():
 		var file := _hover_file(pos)
@@ -300,12 +302,12 @@ func _add_fixes(menu: PopupMenu, id: String) -> void:
 	if not id.is_valid_identifier() or _document.error:
 		return
 	if _document.scripts.has(id) and not _document.script_users.has(id):
-		menu.add_item("未使用の @script「%s」を削除" % id, REMOVE_UNUSED)
+		menu.add_item(I18n.text("Remove unused @script '%s'") % id, REMOVE_UNUSED)
 	elif _document.script_users.has(id) and not _document.scripts.has(id):
 		var base := Completion.Compiler.common_script_base(_document.script_users[id])
 		if base:
-			menu.add_item('@script("%s") を作成  ·  %s' % [id, base], CREATE_EMBEDDED)
-			menu.add_item("外部スクリプト %s を作成…" % suggested_filename(id), CREATE_EXTERNAL)
+			menu.add_item(I18n.text("Create @script(\"%s\")  ·  %s") % [id, base], CREATE_EMBEDDED)
+			menu.add_item(I18n.text("Create External Script %s…") % suggested_filename(id), CREATE_EXTERNAL)
 
 func _show_fixes(id: String, line: int) -> bool:
 	_fix_menu.clear()
@@ -428,24 +430,24 @@ func _gui_input(event: InputEvent) -> void:
 func _prepare_menu() -> void:
 	var menu := get_menu()
 	if menu.get_item_index(EDIT_MENU) == -1:
-		menu.add_submenu_item("UI を編集", edit_menu.name, EDIT_MENU)
+		menu.add_submenu_item(I18n.text("Edit UI"), edit_menu.name, EDIT_MENU)
 	var index := menu.get_item_index(SCRIPT_MENU)
 	if index != -1:
 		menu.remove_item(index)
 	_actions.clear()
 	if _document.scripts.has(_menu_ref):
-		_actions.add_item("スクリプトを編集", EDIT_SCRIPT)
-		_actions.add_item("定義へ移動", GO_TO_SCRIPT)
-		_actions.add_item("外部スクリプトに保存…", EXTRACT_SCRIPT)
+		_actions.add_item(I18n.text("Edit Script"), EDIT_SCRIPT)
+		_actions.add_item(I18n.text("Go to Definition"), GO_TO_SCRIPT)
+		_actions.add_item(I18n.text("Save as External Script…"), EXTRACT_SCRIPT)
 	elif _menu_ref.begins_with('"'):
-		_actions.add_item("スクリプトを開く", EDIT_SCRIPT)
+		_actions.add_item(I18n.text("Open Script"), EDIT_SCRIPT)
 		if _menu_ref.ends_with('.gd"'):
-			_actions.add_item("埋め込みに変換", EMBED_SCRIPT)
+			_actions.add_item(I18n.text("Convert to Embedded Script"), EMBED_SCRIPT)
 	_add_fixes(_actions, _menu_ref)
 	if _history:
-		_actions.add_item("前の位置に戻る", GO_BACK)
+		_actions.add_item(I18n.text("Go Back"), GO_BACK)
 	if _actions.item_count:
-		menu.add_submenu_item("スクリプト", _actions.name, SCRIPT_MENU)
+		menu.add_submenu_item(I18n.text("Script"), _actions.name, SCRIPT_MENU)
 
 func _menu_command(id: int) -> void:
 	if id == EMBED_SCRIPT:

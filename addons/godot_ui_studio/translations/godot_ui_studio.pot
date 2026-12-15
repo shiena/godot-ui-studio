@@ -1,0 +1,1009 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Godot UI Studio\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: editor/studio.gd
+msgid " (changed on disk)"
+msgstr ""
+
+#: editor/studio.gd
+msgid " (showing the last valid preview)"
+msgstr ""
+
+#: editor/studio.gd
+msgid "%d nodes"
+msgstr ""
+
+#: editor/preview.gd
+msgid "%d×%d  min %d×%d"
+msgstr ""
+
+#: language/compiler.gd
+msgid "%s needs one child control and a state key."
+msgstr ""
+
+#: editor/source_edit.gd
+msgid "'%s' is undefined. Click the light bulb or press Ctrl+. to create it."
+msgstr ""
+
+#: editor/studio.gd
+msgid "1 node"
+msgstr ""
+
+#: editor/studio.gd
+msgid "A file cannot reference itself as a child."
+msgstr ""
+
+#: language/document.gd
+msgid "A modifier needs a control."
+msgstr ""
+
+#: language/compiler.gd
+msgid "A named script class already defines its script."
+msgstr ""
+
+#: language/document.gd
+msgid "Add ':' to the parent before adding children."
+msgstr ""
+
+#: editor/studio.gd
+msgid "Add Child"
+msgstr ""
+
+#: language/completion.gd
+msgid "Add another .tscn or .gdui as a child."
+msgstr ""
+
+#: editor/studio.gd
+msgid "Applied to the preview only."
+msgstr ""
+
+#: language/compiler.gd
+msgid "Cannot attach '%s' to %s."
+msgstr ""
+
+#: language/compiler.gd
+msgid "Cannot compile @script '%s'. See the GDScript error in Output."
+msgstr ""
+
+#: language/compiler.gd
+msgid "Cannot instantiate scene '%s'."
+msgstr ""
+
+#: language/compiler.gd
+msgid "Cannot load scene '%s'."
+msgstr ""
+
+#: editor/script_workspace.gd editor/studio.gd
+msgid "Cannot open script %s"
+msgstr ""
+
+#: language/scene_converter.gd
+msgid "Cannot preserve the node name or path."
+msgstr ""
+
+#: language/scene_converter.gd
+msgid "Cannot preserve the property name '%s'."
+msgstr ""
+
+#: language/scene_converter.gd
+msgid "Cannot preserve the signal name '%s'."
+msgstr ""
+
+#: language/scene_converter.gd
+msgid "Cannot preserve the value or type of property '%s'."
+msgstr ""
+
+#: language/compiler.gd
+msgid "Cannot preview nested UI template."
+msgstr ""
+
+#: language/compiler.gd
+msgid "Cannot preview nested scene '%s' at %s."
+msgstr ""
+
+#: language/scene_converter.gd
+msgid "Cannot resolve the parent node."
+msgstr ""
+
+#: language/scene_converter.gd
+msgid "Cannot save the arguments for signal '%s'."
+msgstr ""
+
+#: language/scene_converter.gd
+msgid "Cannot save the value of resource property '%s.%s'."
+msgstr ""
+
+#: language/completion.gd
+msgid "Card"
+msgstr ""
+
+#: editor/studio.gd
+msgid "Check the definition of %s"
+msgstr ""
+
+#: editor/studio.gd
+msgid "Check the value type for %s"
+msgstr ""
+
+#: editor/studio.gd
+msgid "Choose Handler"
+msgstr ""
+
+#: editor/studio.gd
+msgid "Choose Script"
+msgstr ""
+
+#: editor/studio.gd
+msgid "Choose a .gd file in the project."
+msgstr ""
+
+#: editor/studio.gd
+msgid "Choose a .gdui destination."
+msgstr ""
+
+#: editor/studio.gd
+msgid "Choose a .tscn destination."
+msgstr ""
+
+#: editor/studio.gd
+msgid "Choose a PNG file."
+msgstr ""
+
+#: editor/studio.gd
+msgid "Choose a Theme resource."
+msgstr ""
+
+#: editor/studio.gd
+msgid "Choose a document with @state."
+msgstr ""
+
+#: editor/studio.gd
+msgid "Choose a new .gd path in the project."
+msgstr ""
+
+#: editor/studio.gd
+msgid "Choose a new .gdui file."
+msgstr ""
+
+#: editor/studio.gd
+msgid "Click to jump to this error"
+msgstr ""
+
+#: editor/studio.gd
+msgid "Code"
+msgstr ""
+
+#: editor/studio.gd
+msgid "Compare datasets"
+msgstr ""
+
+#: editor/studio.gd
+msgid "Compare screen sizes"
+msgstr ""
+
+#: language/completion.gd
+msgid "Confirmation Buttons"
+msgstr ""
+
+#: language/completion.gd
+msgid "Content alignment."
+msgstr ""
+
+#: plugin.gd
+msgid "Convert to .gdui"
+msgstr ""
+
+#: editor/source_edit.gd
+msgid "Convert to Embedded Script"
+msgstr ""
+
+#: editor/studio.gd
+msgid "Could not apply change. %s"
+msgstr ""
+
+#: language/compiler.gd
+msgid "Could not connect signal '%s'."
+msgstr ""
+
+#: editor/script_workspace.gd
+msgid "Could not create the working directory."
+msgstr ""
+
+#: editor/studio.gd
+msgid "Could not export the scene (%s)."
+msgstr ""
+
+#: editor/studio.gd
+msgid "Could not load file. %s"
+msgstr ""
+
+#: language/scene_converter.gd
+msgid "Could not load the scene %s"
+msgstr ""
+
+#: editor/script_workspace.gd
+msgid "Could not merge changes automatically. Your edits are in the working file %s → %s"
+msgstr ""
+
+#: language/compiler.gd
+msgid "Could not pack scene: %s"
+msgstr ""
+
+#: language/compiler.gd
+msgid "Could not pack the row template."
+msgstr ""
+
+#: editor/studio.gd
+msgid "Could not save the file (%s)."
+msgstr ""
+
+#: editor/studio.gd
+msgid "Could not save the image (%s)."
+msgstr ""
+
+#: editor/script_workspace.gd
+msgid "Could not save the working file %s"
+msgstr ""
+
+#: editor/source_edit.gd
+msgid "Create @script(\"%s\")  ·  %s"
+msgstr ""
+
+#: editor/source_edit.gd
+msgid "Create External Script %s…"
+msgstr ""
+
+#: language/completion.gd
+msgid "Create New @script"
+msgstr ""
+
+#: language/completion.gd
+msgid "Create a copy of the child template for each array item."
+msgstr ""
+
+#: language/completion.gd
+msgid "Create a reference to a child scene to load at runtime."
+msgstr ""
+
+#: editor/studio.gd
+msgid "Created the file but could not replace its references. %s"
+msgstr ""
+
+#: editor/studio.gd
+msgid "Custom"
+msgstr ""
+
+#: editor/studio.gd importer.gd
+msgid "Default"
+msgstr ""
+
+#: language/completion.gd
+msgid "Default  %s"
+msgstr ""
+
+#: editor/studio.gd
+msgid "Delete"
+msgstr ""
+
+#: language/completion.gd
+msgid "Disable %s."
+msgstr ""
+
+#: language/completion.gd
+msgid "Disable button input."
+msgstr ""
+
+#: editor/studio.gd
+msgid "Discard unsaved changes to this document?"
+msgstr ""
+
+#: editor/source_edit.gd
+msgid "Duplicate Subtree"
+msgstr ""
+
+#: language/compiler.gd
+msgid "Duplicate connection to '%s'."
+msgstr ""
+
+#: language/compiler.gd
+msgid "Duplicate node name '%s'."
+msgstr ""
+
+#: language/document.gd
+msgid "Duplicate property '%s'."
+msgstr ""
+
+#: language/document.gd
+msgid "Duplicate script '%s'."
+msgstr ""
+
+#: editor/source_edit.gd editor/studio.gd
+msgid "Edit Script"
+msgstr ""
+
+#: editor/source_edit.gd
+msgid "Edit UI"
+msgstr ""
+
+#: language/scene_converter.gd
+msgid "Edit dynamic UI in the original .gdui file."
+msgstr ""
+
+#: editor/studio.gd
+msgid "Edit preview state…"
+msgstr ""
+
+#: editor/studio.gd
+msgid "Edit script %s"
+msgstr ""
+
+#: editor/studio.gd
+msgid "Embed Script"
+msgstr ""
+
+#: language/completion.gd
+msgid "Embed a script in this node."
+msgstr ""
+
+#: language/completion.gd
+msgid "Emitted when the button is pressed. Specify a method name or connection options."
+msgstr ""
+
+#: language/scene_converter.gd
+msgid "Empty and inherited scenes cannot be converted."
+msgstr ""
+
+#: language/completion.gd
+msgid "Enable %s."
+msgstr ""
+
+#: editor/studio.gd
+msgid "Enter a JSON object with the original keys."
+msgstr ""
+
+#: editor/refactor.gd
+msgid "Enter a valid identifier. State keys use snake_case."
+msgstr ""
+
+#: editor/fields.gd
+msgid "Enter a value and press Enter to apply it."
+msgstr ""
+
+#: editor/source_edit.gd
+msgid "Expand Properties into a Block"
+msgstr ""
+
+#: language/compiler.gd
+msgid "Expected %s state for '%s'."
+msgstr ""
+
+#: language/document.gd
+msgid "Expected '%s'."
+msgstr ""
+
+#: language/document.gd
+msgid "Expected @script(\"Name\"): with a valid identifier."
+msgstr ""
+
+#: language/scene_converter.gd
+msgid "Expected a built-in Control node, got %s."
+msgstr ""
+
+#: language/document.gd
+msgid "Expected a control or property name."
+msgstr ""
+
+#: language/compiler.gd
+msgid "Expected a handler for signal '%s'."
+msgstr ""
+
+#: language/compiler.gd
+msgid "Expected a list of group names."
+msgstr ""
+
+#: language/document.gd
+msgid "Expected a modifier name."
+msgstr ""
+
+#: language/compiler.gd
+msgid "Expected a named JSON state value."
+msgstr ""
+
+#: language/compiler.gd
+msgid "Expected a project JSON file for mock data."
+msgstr ""
+
+#: language/compiler.gd
+msgid "Expected a project scene path."
+msgstr ""
+
+#: language/compiler.gd
+msgid "Expected a project script path or @script name for %s."
+msgstr ""
+
+#: language/document.gd
+msgid "Expected a root control."
+msgstr ""
+
+#: language/compiler.gd
+msgid "Expected a script name or path."
+msgstr ""
+
+#: language/compiler.gd
+msgid "Expected a unique preview name."
+msgstr ""
+
+#: language/compiler.gd
+msgid "Expected a unique resource identifier and type."
+msgstr ""
+
+#: language/compiler.gd
+msgid "Expected a valid quoted node name."
+msgstr ""
+
+#: language/compiler.gd
+msgid "Expected an indented GDScript body for '%s'."
+msgstr ""
+
+#: language/compiler.gd
+msgid "Expected one non-empty @state block."
+msgstr ""
+
+#: language/document.gd
+msgid "Expected one unindented root control."
+msgstr ""
+
+#: editor/studio.gd
+msgid "Export Scene"
+msgstr ""
+
+#: editor/studio.gd
+msgid "Exported %s"
+msgstr ""
+
+#: language/completion.gd
+msgid "Extend the anchors to fill the parent."
+msgstr ""
+
+#: editor/source_edit.gd
+msgid "Extract Literal to @state"
+msgstr ""
+
+#: editor/source_edit.gd
+msgid "Extract Subtree to .gdui…"
+msgstr ""
+
+#: editor/source_edit.gd
+msgid "Find References  Shift+F12"
+msgstr ""
+
+#: editor/studio.gd
+msgid "Fit"
+msgstr ""
+
+#: editor/studio.gd
+msgid "Fix other syntax errors before creating a script."
+msgstr ""
+
+#: editor/script_workspace.gd
+msgid "Fix the script indentation before opening it."
+msgstr ""
+
+#: language/completion.gd
+msgid "Font size in pixels."
+msgstr ""
+
+#: editor/source_edit.gd
+msgid "Format Source  Shift+Alt+F"
+msgstr ""
+
+#: editor/source_edit.gd
+msgid "Go Back"
+msgstr ""
+
+#: editor/source_edit.gd
+msgid "Go to Definition"
+msgstr ""
+
+#: editor/studio.gd
+msgid "Godot Scene"
+msgstr ""
+
+#: language/completion.gd
+msgid "Group names as an array of strings."
+msgstr ""
+
+#: editor/studio.gd
+msgid "Hierarchy"
+msgstr ""
+
+#: language/completion.gd
+msgid "Horizontal text alignment."
+msgstr ""
+
+#: language/completion.gd
+msgid "How the control can receive keyboard or mouse focus."
+msgstr ""
+
+#: editor/studio.gd
+msgid "Importing the extracted scene…"
+msgstr ""
+
+#: language/document.gd
+msgid "Incomplete value for '%s'."
+msgstr ""
+
+#: language/document.gd
+msgid "Inconsistent indentation in this block."
+msgstr ""
+
+#: editor/source_edit.gd
+msgid "Inline Properties"
+msgstr ""
+
+#: language/completion.gd
+msgid "Input Row"
+msgstr ""
+
+#: editor/source_edit.gd
+msgid "Insert %s"
+msgstr ""
+
+#: editor/studio.gd
+msgid "Interact"
+msgstr ""
+
+#: language/compiler.gd
+msgid "Invalid connection for '%s'."
+msgstr ""
+
+#: language/compiler.gd
+msgid "Invalid or duplicate group name."
+msgstr ""
+
+#: language/compiler.gd
+msgid "Invalid or shadowed row variable '%s'."
+msgstr ""
+
+#: language/compiler.gd
+msgid "Invalid value for '%s': %s"
+msgstr ""
+
+#: editor/studio.gd
+msgid "Keep scripts with class_name in external files."
+msgstr ""
+
+#: editor/studio.gd
+msgid "Language"
+msgstr ""
+
+#: editor/studio.gd
+msgid "Line %d, column %d   %s"
+msgstr ""
+
+#: language/completion.gd
+msgid "Minimum width and height reserved by the layout."
+msgstr ""
+
+#: language/scene_converter.gd
+msgid "Missing GDScript source."
+msgstr ""
+
+#: language/compiler.gd
+msgid "Missing method '%s' on '%s'."
+msgstr ""
+
+#: language/compiler.gd
+msgid "Missing nested UI template."
+msgstr ""
+
+#: editor/studio.gd
+msgid "New"
+msgstr ""
+
+#: editor/refactor.gd
+msgid "Only nodes with literal names can be duplicated."
+msgstr ""
+
+#: language/scene_converter.gd
+msgid "Only the scene root can own nodes."
+msgstr ""
+
+#: editor/studio.gd
+msgid "Open"
+msgstr ""
+
+#: editor/source_edit.gd
+msgid "Open Script"
+msgstr ""
+
+#: plugin.gd
+msgid "Open in UI Studio"
+msgstr ""
+
+#: editor/refactor.gd
+msgid "Place the caret on a literal to bind it."
+msgstr ""
+
+#: editor/refactor.gd editor/studio.gd
+msgid "Place the caret on a name."
+msgstr ""
+
+#: editor/studio.gd
+msgid "Preview"
+msgstr ""
+
+#: editor/studio.gd
+msgid "Preview options"
+msgstr ""
+
+#: editor/studio.gd
+msgid "Preview state (JSON)"
+msgstr ""
+
+#: editor/studio.gd
+msgid "Properties"
+msgstr ""
+
+#: language/document.gd
+msgid "Properties belong inside a control block."
+msgstr ""
+
+#: editor/studio.gd
+msgid "Property"
+msgstr ""
+
+#: language/completion.gd
+msgid "Range  %s … %s%s"
+msgstr ""
+
+#: language/completion.gd
+msgid "Read a state value. Supported inputs can also update it."
+msgstr ""
+
+#: editor/studio.gd
+msgid "Remove the override and restore the default"
+msgstr ""
+
+#: editor/source_edit.gd
+msgid "Remove unused @script '%s'"
+msgstr ""
+
+#: editor/studio.gd
+msgid "Rename"
+msgstr ""
+
+#: editor/source_edit.gd
+msgid "Rename  F2"
+msgstr ""
+
+#: editor/studio.gd
+msgid "Reset preview state"
+msgstr ""
+
+#: editor/studio.gd
+msgid "Reset theme"
+msgstr ""
+
+#: editor/studio.gd
+msgid "Restored unsaved edits."
+msgstr ""
+
+#: language/completion.gd
+msgid "Root node"
+msgstr ""
+
+#: editor/studio.gd
+msgid "Save"
+msgstr ""
+
+#: editor/studio.gd
+msgid "Save As"
+msgstr ""
+
+#: editor/studio.gd
+msgid "Save PNG…"
+msgstr ""
+
+#: editor/source_edit.gd
+msgid "Save as External Script…"
+msgstr ""
+
+#: editor/studio.gd
+msgid "Save the .gdui file in the project first."
+msgstr ""
+
+#: language/scene_converter.gd
+msgid "Save the embedded resource for '%s' in an external file."
+msgstr ""
+
+#: editor/studio.gd
+msgid "Saved %s"
+msgstr ""
+
+#: language/compiler.gd
+msgid "Scene or row nesting exceeds 32 levels."
+msgstr ""
+
+#: editor/source_edit.gd
+msgid "Script"
+msgstr ""
+
+#: editor/refactor.gd
+msgid "Select a child node to duplicate."
+msgstr ""
+
+#: editor/refactor.gd editor/studio.gd
+msgid "Select a child node to extract."
+msgstr ""
+
+#: editor/refactor.gd
+msgid "Select a container with children and no explicit properties."
+msgstr ""
+
+#: editor/refactor.gd
+msgid "Select a node with properties."
+msgstr ""
+
+#: editor/studio.gd
+msgid "Select a state key, embedded script name or explicit node name."
+msgstr ""
+
+#: editor/refactor.gd
+msgid "Select a vertical or horizontal container."
+msgstr ""
+
+#: editor/refactor.gd
+msgid "Select consecutive nodes with the same parent."
+msgstr ""
+
+#: editor/refactor.gd
+msgid "Select the first line of a node."
+msgstr ""
+
+#: language/completion.gd
+msgid "Show or hide this node and its children."
+msgstr ""
+
+#: language/completion.gd
+msgid "Show the child template only when the condition is true."
+msgstr ""
+
+#: language/scene_converter.gd
+msgid "Signal '%s' conflicts with a property."
+msgstr ""
+
+#: language/completion.gd
+msgid "Signal target"
+msgstr ""
+
+#: editor/studio.gd
+msgid "Size and parent distances"
+msgstr ""
+
+#: editor/studio.gd
+msgid "Skipped unused scripts %s"
+msgstr ""
+
+#: language/completion.gd
+msgid "Snippet · %s"
+msgstr ""
+
+#: editor/studio.gd
+msgid "Source"
+msgstr ""
+
+#: language/completion.gd
+msgid "Space between children in pixels."
+msgstr ""
+
+#: language/scene_converter.gd
+msgid "Specify a path to an external scene."
+msgstr ""
+
+#: editor/refactor.gd
+msgid "Specify an explicit node name and a valid new name."
+msgstr ""
+
+#: editor/studio.gd
+msgid "Split"
+msgstr ""
+
+#: language/completion.gd
+msgid "State"
+msgstr ""
+
+#: editor/studio.gd
+msgid "Stop"
+msgstr ""
+
+#: editor/source_edit.gd
+msgid "Switch Stack Direction"
+msgstr ""
+
+#: language/completion.gd
+msgid "Text color."
+msgstr ""
+
+#: language/completion.gd
+msgid "Text displayed by the control."
+msgstr ""
+
+#: editor/studio.gd
+msgid "The file changed on disk. Save a copy or reopen it."
+msgstr ""
+
+#: language/completion.gd
+msgid "The font used to draw the text."
+msgstr ""
+
+#: language/compiler.gd
+msgid "The name UIState is reserved for the state controller."
+msgstr ""
+
+#: language/completion.gd
+msgid "The node name. You can use it in a signal target path."
+msgstr ""
+
+#: editor/studio.gd
+msgid "The references changed. Try again."
+msgstr ""
+
+#: language/completion.gd
+msgid "The script attached to this node."
+msgstr ""
+
+#: language/compiler.gd
+msgid "The script did not retain the value of '%s'."
+msgstr ""
+
+#: editor/studio.gd
+msgid "The source changed. Try again."
+msgstr ""
+
+#: editor/studio.gd
+msgid "Theme"
+msgstr ""
+
+#: language/completion.gd
+msgid "Theme default  %s"
+msgstr ""
+
+#: editor/studio.gd
+msgid "This file is open in another tab."
+msgstr ""
+
+#: editor/refactor.gd
+msgid "This name is already in use."
+msgstr ""
+
+#: editor/source_edit.gd
+msgid "This script is unused and will be omitted from the exported scene."
+msgstr ""
+
+#: editor/refactor.gd
+msgid "This subtree cannot stand alone. %s"
+msgstr ""
+
+#: language/completion.gd
+msgid "Toggle the pressed state on each click."
+msgstr ""
+
+#: editor/studio.gd
+msgid "Try the controls. Stop to restore the original state."
+msgstr ""
+
+#: editor/studio.gd
+msgid "Try theme…"
+msgstr ""
+
+#: plugin.gd
+msgid "UI Studio has unsaved changes."
+msgstr ""
+
+#: language/compiler.gd
+msgid "Undefined @script '%s'."
+msgstr ""
+
+#: language/document.gd
+msgid "Unexpected text."
+msgstr ""
+
+#: language/compiler.gd
+msgid "Unknown connection option '%s'."
+msgstr ""
+
+#: language/compiler.gd
+msgid "Unknown or incompatible binding '%s' for '%s'."
+msgstr ""
+
+#: language/compiler.gd
+msgid "Unknown or incompatible preview value for '%s'."
+msgstr ""
+
+#: language/document.gd
+msgid "Unknown or incomplete directive."
+msgstr ""
+
+#: language/compiler.gd
+msgid "Unknown property '%s' on %s."
+msgstr ""
+
+#: language/compiler.gd
+msgid "Unknown signal target '%s'."
+msgstr ""
+
+#: language/compiler.gd
+msgid "Unsupported node type '%s'."
+msgstr ""
+
+#: language/compiler.gd
+msgid "Unsupported resource type '%s'."
+msgstr ""
+
+#: editor/studio.gd
+msgid "Unsupported resource type."
+msgstr ""
+
+#: language/scene_converter.gd
+msgid "Unsupported target or flags for signal '%s'."
+msgstr ""
+
+#: language/compiler.gd
+msgid "Unsupported value for %s.%s."
+msgstr ""
+
+#: language/scene_converter.gd
+msgid "Unsupported value for property '%s' (%s)."
+msgstr ""
+
+#: editor/studio.gd
+msgid "Untitled"
+msgstr ""
+
+#: editor/studio.gd
+msgid "Unused scripts %s"
+msgstr ""
+
+#: editor/source_edit.gd
+msgid "Unwrap Container"
+msgstr ""
+
+#: language/compiler.gd
+msgid "Use scene references as children and keep their original scripts."
+msgstr ""
+
+#: editor/studio.gd
+msgid "Value"
+msgstr ""
+
+#: language/completion.gd
+msgid "Vertical text alignment."
+msgstr ""
+
+#: editor/preview.gd
+msgid "Wheel to zoom, middle-drag to pan, double middle-click to fit. Drag the lower-right corner to resize."
+msgstr ""
+
+#: language/completion.gd
+msgid "Whether the toggle button is pressed."
+msgstr ""
+
+#: editor/source_edit.gd
+msgid "Wrap in %s"
+msgstr ""
+
+#: language/compiler.gd
+msgid "array"
+msgstr ""
+
+#: language/compiler.gd
+msgid "boolean"
+msgstr ""
+
+#: language/compiler.gd
+msgid "full_rect expects a boolean on a Control."
+msgstr ""

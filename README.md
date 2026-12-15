@@ -19,6 +19,8 @@ Use **Code**, **Split** and **Preview** on the toolbar to switch views without l
 
 To use the add-on in another project, copy `addons/godot_ui_studio` into that project's `addons` folder. Enable **Godot UI Studio** under **Project Settings > Plugins**. In **UI Studio**, click **New** to create a source file.
 
+UI Studio follows the Godot editor language. It uses Japanese when the editor is set to Japanese and English otherwise. The **Language** menu above the preview changes only the preview.
+
 ## Write a UI
 
 Indent child controls beneath their parent. End a declaration with a colon when it has a block of child controls or properties.
@@ -83,10 +85,10 @@ VStack:
 
 To create a script, select a node and click **Embed Script**. Click the script icon in the hierarchy to edit the body without the outer indentation and use Godot’s GDScript completion. Save the script to update its block. If the UI has other unsaved edits, save the `.gdui` file as well.
 
-- For an undefined name in `.script(CountButton)`, press **Ctrl+.** or click the light bulb to create a local `@script` or a new `.gd` file. **F12**, **Ctrl+click**, and the right-click menu offer the same actions. UI Studio infers the nearest common base class from all nodes that use that name. In an empty `.script()`, select **新規 @script を作成** to generate a name and definition.
+- For an undefined name in `.script(CountButton)`, press **Ctrl+.** or click the light bulb to create a local `@script` or a new `.gd` file. **F12**, **Ctrl+click**, and the right-click menu offer the same actions. UI Studio infers the nearest common base class from all nodes that use that name. In an empty `.script()`, select **Create New @script** to generate a name and definition.
 - A yellow warning marks an unused definition. Its GDScript body can remain unfinished while the rest of the UI previews and exports. The export message lists omitted scripts. Press **Ctrl+.** on the definition to remove it, or leave it in the source. **Ctrl+Z** undoes each change to the source. Files created on disk remain in place.
 - Place the caret on a script reference to highlight its definition. Place it on the name in the definition to highlight every reference. **F12** or **Ctrl+click** jumps to the definition or opens an external script. **Alt+Left** returns from an in-file jump.
-- Right-click the definition or a reference and choose **スクリプト → 外部スクリプトに保存…** to extract a new `.gd` file and update all references. Undo restores the source and leaves the new file on disk.
+- Right-click the definition or a reference and choose **Script → Save as External Script…** to extract a new `.gd` file and update all references. Undo restores the source and leaves the new file on disk.
 - UI Studio edits a working copy under `.godot/ui_studio/`. If both editors change the same block, UI Studio keeps both versions and reports the working path. Review that copy before clearing the cache. Use `res://` paths for dependencies. Scene-specific node completion can differ because the working copy is separate from the scene.
 
 Exporting the [example with two scripts](examples/embedded.gdui) creates one built-in GDScript resource per referenced definition. Converting the scene back preserves shared references. Unreferenced definitions stay in the original `.gdui`.
@@ -176,11 +178,11 @@ Each file opens in its own tab with a separate undo history. An asterisk marks u
 | Hold Alt and drag a number horizontally | Adjust the value and preview the layout. Undo the entire drag with Ctrl+Z. |
 | Click the colored underline below a color | Open the color picker and preview the change. |
 
-Right-click the source and choose **UI を編集** (Edit UI) to wrap adjacent siblings, switch a vertical stack to a horizontal one or back, or remove a container with no explicit properties. The menu also lets you duplicate a subtree, convert properties between inline and block forms, and extract a bindable literal into `@state`.
+Right-click the source and choose **Edit UI** to wrap adjacent siblings, switch a vertical stack to a horizontal one or back, or remove a container with no explicit properties. The menu also lets you duplicate a subtree, convert properties between inline and block forms, and extract a bindable literal into `@state`.
 
-To reuse a subtree, choose **子ツリーを .gdui に切り出す…** and specify a new file. UI Studio checks that the child works independently, copies embedded scripts it uses, then replaces it with a `Scene` reference after import. Resolve dependencies on parent state or resources before extraction. Undo restores the source and keeps the new file.
+To reuse a subtree, choose **Extract Subtree to .gdui…** and specify a new file. UI Studio checks that the child works independently, copies embedded scripts it uses, then replaces it with a `Scene` reference after import. Resolve dependencies on parent state or resources before extraction. Undo restores the source and keeps the new file.
 
-To embed a saved external GDScript, right-click its path and choose **スクリプト → 埋め込みに変換**. Matching references share one new definition. The original file remains on disk. Scripts with `class_name` must stay external.
+To embed a saved external GDScript, right-click its path and choose **Script → Convert to Embedded Script**. Matching references share one new definition. The original file remains on disk. Scripts with `class_name` must stay external.
 
 ### Properties and preview
 
@@ -200,7 +202,7 @@ Open **⋯** above the preview to see actual and minimum sizes and distances to 
 | Drag an item above or below a sibling in the hierarchy | Move the item and its children together. |
 | Press Ctrl+Z in the source editor | Undo a text edit, property change, or hierarchy edit. |
 | Choose a resolution above the preview | Inspect the layout in a landscape or portrait viewport. |
-| Right-click a `.gdui` file in the FileSystem dock and select **UI Studio で開く** (Open in UI Studio) | Open the source for editing. |
+| Right-click a `.gdui` file in the FileSystem dock and select **Open in UI Studio** | Open the source for editing. |
 | Click **Export Scene** | Save a separate `.tscn` scene from the current source. |
 
 If the source contains an error, the editor shows its location and cause below the panes and keeps the last valid preview. With UI Studio visible, it reloads changes you save in an external editor. If both editors have changes, use **Save As** to keep your local edits.
@@ -212,7 +214,7 @@ The exported scene includes signal connections and references to external resour
 1. In **UI Studio**, click **Open** and choose a `.tscn` file in your project. Try the [example panel](examples/panel.tscn).
 2. Confirm the destination `.gdui` filename and click **Save**. UI Studio opens the generated source.
 
-You can also right-click a `.tscn` file in the FileSystem dock and select **.gdui に変換** (Convert to .gdui). Conversion reads the original scene and writes a separate source file. The root must be a Control. Supported data includes groups, scene references, placeholders, compatible exported properties, shared built-in resources and persistent signal connections. Additional property types include rectangles, numeric vectors, transforms, JSON-compatible arrays and dictionaries, and packed numeric and string arrays.
+You can also right-click a `.tscn` file in the FileSystem dock and select **Convert to .gdui**. Conversion reads the original scene and writes a separate source file. The root must be a Control. Supported data includes groups, scene references, placeholders, compatible exported properties, shared built-in resources and persistent signal connections. Additional property types include rectangles, numeric vectors, transforms, JSON-compatible arrays and dictionaries, and packed numeric and string arrays.
 
 If the converter detects an unsupported feature or a changed property value, it reports the node path and reason. Inherited scenes, non-root owners, scripted or cyclic embedded resources, and some instance overrides cannot be imported. Save complex resources in external files. Keep the original `.gdui` for dynamic UI. The converter rejects generated state controllers and templates because the exported scene omits preview definitions.
 
@@ -228,6 +230,10 @@ UI Studio uses native Godot controls in a dedicated editor. The parser records t
 
 The development workspace keeps the two MIT reference checkouts in the Git-ignored `.references` directory. The add-on is an independent GDScript implementation. Static scenes use native Godot nodes. Only sources that declare state need the state controller.
 
+## Translate UI Studio
+
+Use `I18n.text("Save")` with an English string literal for editor messages. Run `python tests/translations.py` to refresh the [gettext template](addons/godot_ui_studio/translations/godot_ui_studio.pot), then update [ja.po](addons/godot_ui_studio/translations/ja.po). Preserve the order and type of placeholders such as `%s` and `%d`. The add-on loads the catalog in its own translation domain, so you can leave the project's translation settings unchanged.
+
 ## Run the tests
 
 From the project root, run the test suite with Python 3 and Godot 4.8. Pass the path to your Godot executable. For example, on Windows you can run the following PowerShell command.
@@ -236,4 +242,4 @@ From the project root, run the test suite with Python 3 and Godot 4.8. Pass the 
 python tests/run.py "$env:USERPROFILE\.local\godot\4.8-stable\Godot_v4.8-stable_win64_console.exe"
 ```
 
-The tests open a temporary project to check editing, saving, undo, and conflicts with external changes. They also exercise the counter in imported and exported scenes and launch the demo.
+The tests start separate temporary projects in English and Japanese. They check translations, formatting placeholders, editing, saving, undo, and conflicts with external changes. They also exercise the counter in imported and exported scenes and launch the demo.

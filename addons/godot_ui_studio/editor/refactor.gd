@@ -1,6 +1,7 @@
 @tool
 extends RefCounted
 
+const I18n = preload("../i18n.gd")
 const Compiler = preload("../language/compiler.gd")
 
 var lines: PackedStringArray
@@ -38,20 +39,20 @@ func splice(first: int, last: int, replacement: PackedStringArray) -> String:
 
 func container(first: int, last: int, action: String) -> String:
 	if error or not nodes.has(first):
-		return fail("ノードの先頭行を選択してください。")
+		return fail(I18n.text("Select the first line of a node."))
 	var node: Dictionary = nodes[first]
 	var indent: String = node.indent
 	var body := PackedStringArray()
 	if action == "switch":
 		var pairs := {"VStack":"HStack", "HStack":"VStack", "VBoxContainer":"HBoxContainer", "HBoxContainer":"VBoxContainer"}
 		if not pairs.has(node.type):
-			return fail("縦または横のコンテナを選択してください。")
+			return fail(I18n.text("Select a vertical or horizontal container."))
 		lines[first] = indent + pairs[node.type] + lines[first].substr(indent.length() + node.type.length())
 		return "\n".join(lines)
 	if action == "unwrap":
 		var type: String = Compiler.ALIASES.get(node.type, node.type)
 		if not (ClassDB.is_parent_class(type, "Container") or node.type == "ZStack") or not node.children or node.props:
-			return fail("子があり、プロパティを指定していないコンテナを選んでください。")
+			return fail(I18n.text("Select a container with children and no explicit properties."))
 		if "#" in lines[first]:
 			body.append(indent + lines[first].substr(lines[first].find("#")))
 		for i in range(first + 1, node.last + 1):
@@ -64,7 +65,7 @@ func container(first: int, last: int, action: String) -> String:
 			if child.line > first and child.line <= last:
 				end = child.last
 	if last > end or action not in ["VStack", "HStack", "ZStack", "Padding", "Background"]:
-		return fail("同じ親を持つ連続したノードを選択してください。")
+		return fail(I18n.text("Select consecutive nodes with the same parent."))
 	var step := "\t" if "\t" in indent else "    "
 	body.append(indent + action + ":")
 	for i in range(first, end + 1):
@@ -169,16 +170,16 @@ func occurrences(pos: Vector2i) -> Array[Dictionary]:
 func rename(pos: Vector2i, value: String) -> String:
 	var hits := occurrences(pos)
 	if not hits:
-		return fail("名前の上にカーソルを置いてください。")
+		return fail(I18n.text("Place the caret on a name."))
 	var symbol := hits[0]
 	if symbol.kind == "node":
 		if not nodes[int(symbol.id)].props.has("name") or value.is_empty() or value != value.validate_node_name() or '"' in value or "\n" in value:
-			return fail("明示したノード名と有効な新しい名前が必要です。")
+			return fail(I18n.text("Specify an explicit node name and a valid new name."))
 	elif not value.is_valid_identifier() or (symbol.kind == "state" and (value.to_snake_case() != value or value.begins_with("on_") or value == "spacing")):
-		return fail("有効な識別子を入力してください。状態名は snake_case です。")
+		return fail(I18n.text("Enter a valid identifier. State keys use snake_case."))
 	for entry in symbols():
 		if entry.kind == symbol.kind and entry.id != symbol.id and entry.id == value and entry.kind != "node":
-			return fail("すでに使用されている名前です。")
+			return fail(I18n.text("This name is already in use."))
 	hits.sort_custom(func(a, b): return a.start > b.start)
 	for hit in hits:
 		var line := lines[hit.row]
@@ -250,14 +251,14 @@ func _spacing(text: String) -> String:
 
 func duplicate_node(first: int) -> String:
 	if not nodes.has(first) or parents[first] < 0:
-		return fail("複製する子ノードを選択してください。")
+		return fail(I18n.text("Select a child node to duplicate."))
 	var node: Dictionary = nodes[first]
 	var copy := lines.slice(first, node.last + 1)
 	if node.props.has("name"):
 		var prop: Dictionary = node.props.name
 		var name = JSON.parse_string(prop.raw)
 		if not name is String:
-			return fail("固定のノード名だけを複製できます。")
+			return fail(I18n.text("Only nodes with literal names can be duplicated."))
 		var id := 2
 		var used := []
 		for sibling in nodes[parents[first]].children:
@@ -273,7 +274,7 @@ func duplicate_node(first: int) -> String:
 
 func component(first: int) -> String:
 	if not nodes.has(first) or parents[first] < 0:
-		return fail("切り出す子ノードを選択してください。")
+		return fail(I18n.text("Select a child node to extract."))
 	var node: Dictionary = nodes[first]
 	var body := lines.slice(first, node.last + 1)
 	if not node.props.has("full_rect"):
@@ -291,7 +292,7 @@ func component(first: int) -> String:
 	var compiler := Compiler.new()
 	var root := compiler.build(source)
 	if not root:
-		return fail("単独で利用できないため切り出せません　" + compiler.doc.error)
+		return fail(I18n.text("This subtree cannot stand alone. %s") % compiler.doc.error)
 	root.free()
 	return source
 
@@ -322,11 +323,11 @@ func extract_state(pos: Vector2i) -> String:
 			else:
 				lines.insert(doc.root.line, "@state:\n    " + entry + "\n")
 			return "\n".join(lines)
-	return fail("バインドする固定値にカーソルを合わせてください。")
+	return fail(I18n.text("Place the caret on a literal to bind it."))
 
 func properties(first: int, inline: bool) -> String:
 	if not nodes.has(first) or not nodes[first].props:
-		return fail("プロパティのあるノードを選択してください。")
+		return fail(I18n.text("Select a node with properties."))
 	var node: Dictionary = nodes[first]
 	var args := PackedStringArray()
 	var remove := {}

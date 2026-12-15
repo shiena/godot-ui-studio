@@ -1,6 +1,8 @@
 @tool
 extends RefCounted
 
+const I18n = preload("../i18n.gd")
+
 static func number(value: float, integral: bool, commit: Callable) -> SpinBox:
 	var box := SpinBox.new()
 	box.allow_greater = true
@@ -81,6 +83,6 @@ static func make(raw: String, prop: Dictionary, commit: Callable) -> Control:
 		return resource
 	var line := LineEdit.new()
 	line.text = raw
-	line.tooltip_text = "値を入力して Enter で適用"
+	line.tooltip_text = I18n.text("Enter a value and press Enter to apply it.")
 	line.text_submitted.connect(commit)
 	return line

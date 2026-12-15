@@ -1,6 +1,7 @@
 @tool
 extends EditorPlugin
 
+const I18n = preload("i18n.gd")
 const Studio = preload("editor/studio.gd")
 const Importer = preload("importer.gd")
 
@@ -15,11 +16,12 @@ class FileMenu extends EditorContextMenuPlugin:
 	func _get_menu_options(data: Dictionary) -> void:
 		var paths: PackedStringArray = data.get("selected_files", PackedStringArray())
 		if paths.size() == 1 and paths[0].get_extension().to_lower() == "gdui":
-			add_context_menu_item("UI Studio で開く", func(_context): requested.emit(paths[0]))
+			add_context_menu_item(I18n.text("Open in UI Studio"), func(_context): requested.emit(paths[0]))
 		elif paths.size() == 1 and paths[0].get_extension().to_lower() == "tscn":
-			add_context_menu_item(".gdui に変換", func(_context): requested.emit(paths[0]))
+			add_context_menu_item(I18n.text("Convert to .gdui"), func(_context): requested.emit(paths[0]))
 
 func _enter_tree() -> void:
+	I18n.setup()
 	importer = Importer.new()
 	add_import_plugin(importer)
 	dock = EditorDock.new()
@@ -41,6 +43,7 @@ func _exit_tree() -> void:
 	remove_import_plugin(importer)
 	remove_dock(dock)
 	dock.free()
+	I18n.clear()
 
 func _open_source(path: String) -> void:
 	dock.make_visible()
@@ -52,7 +55,7 @@ func _script_saved(resource: Resource) -> void:
 
 func _get_unsaved_status(for_scene: String) -> String:
 	if for_scene == "" and studio and studio.any_dirty():
-		return "UI Studio に未保存の変更があります。"
+		return I18n.text("UI Studio has unsaved changes.")
 	return ""
 
 func _save_external_data() -> void:

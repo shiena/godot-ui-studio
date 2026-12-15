@@ -1,6 +1,7 @@
 @tool
 extends RefCounted
 
+const I18n = preload("../i18n.gd")
 const Compiler = preload("compiler.gd")
 
 var error := ""
@@ -13,7 +14,7 @@ func convert_file(path: String) -> String:
 	error = ""
 	var scene := ResourceLoader.load(path, "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
 	if not scene:
-		error = "シーンを読み込めませんでした　" + path
+		error = I18n.text("Could not load the scene %s") % path
 		return ""
 	return convert_scene(scene)
 
@@ -25,7 +26,7 @@ func convert_scene(scene: PackedScene) -> String:
 	_scripts.clear()
 	var state := scene.get_state()
 	if state.get_node_count() == 0 or state.get_base_scene_state():
-		error = ".　空のシーンと継承シーンは変換できません。"
+		error = I18n.text("Empty and inherited scenes cannot be converted.")
 		return ""
 	var nodes := {}
 	for index in state.get_node_count():
@@ -40,13 +41,13 @@ func convert_scene(scene: PackedScene) -> String:
 			scene_path = instance.resource_path
 			type = &"Scene"
 		elif not ClassDB.is_parent_class(type, "Control" if index == 0 else "Node"):
-			return _fail(path, "Controlを継承する組み込みノードが必要です（%s）。" % type)
+			return _fail(path, I18n.text("Expected a built-in Control node, got %s.") % type)
 		if index > 0 and state.get_node_owner_path(index) != ^".":
-			return _fail(path, "シーンルート以外の所有者には対応していません。")
+			return _fail(path, I18n.text("Only the scene root can own nodes."))
 		var props := {"name": JSON.stringify(str(state.get_node_name(index)))}
 		if instance or type == &"Placeholder":
 			if not scene_path.begins_with("res://") or scene_path.contains("::"):
-				return _fail(path, "外部シーンのパスが必要です。")
+				return _fail(path, I18n.text("Specify a path to an external scene."))
 			props.scene = JSON.stringify(scene_path)
 		if state.get_node_groups(index):
 			props.groups = JSON.stringify(state.get_node_groups(index))
@@ -56,22 +57,22 @@ func convert_scene(scene: PackedScene) -> String:
 		for p in state.get_node_property_count(index):
 			var key := str(state.get_node_property_name(index, p))
 			if key in ["name", "groups", "full_rect"] or key in props or key == "spacing" or key.begins_with("on_") or key.to_snake_case() != key:
-				return _fail(path, "プロパティ名「%s」を保持できません。" % key)
+				return _fail(path, I18n.text("Cannot preserve the property name '%s'.") % key)
 			var value = state.get_node_property_value(index, p)
 			if key.begins_with("metadata/_gdui") or (value is Script and value == Compiler.UIState):
-				return _fail(path, "動的UIは元の .gdui で編集してください。")
+				return _fail(path, I18n.text("Edit dynamic UI in the original .gdui file."))
 			var literal := _literal(value, path, key)
 			if error != "":
 				return ""
 			if literal == "":
-				return _fail(path, "プロパティ「%s」の値（%s）には対応していません。" % [key, type_string(typeof(value))])
+				return _fail(path, I18n.text("Unsupported value for property '%s' (%s).") % [key, type_string(typeof(value))])
 			props[key] = literal
 		var node := {"type": type, "props": props, "children": [], "path": path}
 		nodes[path] = node
 		if index > 0:
 			var parent := _path_key(state.get_node_path(index, true))
 			if not nodes.has(parent):
-				return _fail(path, "親ノードを解決できません。")
+				return _fail(path, I18n.text("Cannot resolve the parent node."))
 			nodes[parent].children.append(node)
 
 	var connections := {}
@@ -81,11 +82,11 @@ func convert_scene(scene: PackedScene) -> String:
 		var target := _path_key(state.get_connection_target(index))
 		var flags := state.get_connection_flags(index)
 		if not nodes.has(path) or not nodes.has(target) or not flags & Object.CONNECT_PERSIST:
-			return _fail(path, "シグナル「%s」の接続先またはフラグに対応していません。" % key)
+			return _fail(path, I18n.text("Unsupported target or flags for signal '%s'.") % key)
 		if key.to_snake_case() != key or key.begins_with("on_") or key == "spacing":
-			return _fail(path, "シグナル名「%s」を保持できません。" % key)
+			return _fail(path, I18n.text("Cannot preserve the signal name '%s'.") % key)
 		if nodes[path].props.has(key):
-			return _fail(path, "シグナル「%s」がプロパティと重複しています。" % key)
+			return _fail(path, I18n.text("Signal '%s' conflicts with a property.") % key)
 		var spec := {"method": str(state.get_connection_method(index))}
 		if target != ".":
 			spec["target"] = target
@@ -101,7 +102,7 @@ func convert_scene(scene: PackedScene) -> String:
 			var specs: Array = connections[path][key]
 			var raw := Compiler.encode_data(specs)
 			if raw == "":
-				return _fail(path, "シグナル「%s」の引数を保存できません。" % key)
+				return _fail(path, I18n.text("Cannot save the arguments for signal '%s'.") % key)
 			nodes[path].props[key] = specs[0].method if specs.size() == 1 and specs[0].size() == 1 else raw
 
 	var lines := PackedStringArray()
@@ -135,7 +136,7 @@ func _check_values(state: SceneState, preview: Control, compiler: Compiler) -> v
 		var path := state.get_node_path(index)
 		var node := preview.get_node_or_null(path)
 		if not node or node.name != state.get_node_name(index):
-			_fail(str(path), "ノード名またはパスを保持できません。")
+			_fail(str(path), I18n.text("Cannot preserve the node name or path."))
 			return
 		for p in state.get_node_property_count(index):
 			var key := state.get_node_property_name(index, p)
@@ -148,7 +149,7 @@ func _check_values(state: SceneState, preview: Control, compiler: Compiler) -> v
 					value = entry.value
 					break
 			if not _same_value(original, value):
-				_fail(str(path), "プロパティ「%s」の値または型を保持できません。" % key)
+				_fail(str(path), I18n.text("Cannot preserve the value or type of property '%s'.") % key)
 				return
 
 func _same_value(original: Variant, converted: Variant) -> bool:
@@ -206,7 +207,7 @@ func _embedded(resource: Resource, path: String, property: String) -> String:
 		if _resources.has(resource):
 			return _resources[resource]
 		if not resource.has_source_code():
-			return _fail(path, "GDScript のソースがありません。")
+			return _fail(path, I18n.text("Missing GDScript source."))
 		var name := resource.resource_name
 		if not name.is_valid_identifier():
 			name = resource.get_instance_base_type() + "Script"
@@ -221,7 +222,7 @@ func _embedded(resource: Resource, path: String, property: String) -> String:
 	if _resources.has(resource):
 		return _resources[resource]
 	if resource is Script or resource is PackedScene or resource.get_script() or _visiting.has(resource):
-		return _fail(path, "「%s」の組み込みリソースを外部ファイルに保存してください。" % property)
+		return _fail(path, I18n.text("Save the embedded resource for '%s' in an external file.") % property)
 	_visiting[resource] = true
 	var props := {}
 	for info in resource.get_property_list():
@@ -235,7 +236,7 @@ func _embedded(resource: Resource, path: String, property: String) -> String:
 		if error != "":
 			return ""
 		if literal == "":
-			return _fail(path, "リソース「%s.%s」の値を保存できません。" % [property, key])
+			return _fail(path, I18n.text("Cannot save the value of resource property '%s.%s'.") % [property, key])
 		props[key] = literal
 	_visiting.erase(resource)
 	var id := "resource_%d" % (_resources.size() + 1)
@@ -247,5 +248,5 @@ func _path_key(path: NodePath) -> String:
 	return str(path).trim_prefix("./")
 
 func _fail(path: String, reason: String) -> String:
-	error = "%s　%s" % [path, reason]
+	error = "%s  %s" % [path, reason]
 	return ""

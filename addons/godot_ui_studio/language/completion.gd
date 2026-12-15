@@ -1,36 +1,10 @@
 @tool
 extends RefCounted
 
+const I18n = preload("../i18n.gd")
 const Compiler = preload("compiler.gd")
 const Document = preload("document.gd")
 const COMMON := ["text", "name", "visible", "font_size", "font_color", "pressed", "disabled", "focus_mode", "custom_minimum_size"]
-const DOCS := {
-	"text": "コントロールに表示する文字列です。",
-	"name": "ノードの名前です。シグナルの接続先のパスにも使えます。",
-	"script": "このノードにアタッチするスクリプトを指定します。",
-	"visible": "このノードと子を表示するかどうかを切り替えます。",
-	"disabled": "有効にするとボタンの入力を無効にします。",
-	"button_pressed": "トグルボタンが押されているかどうかを指定します。",
-	"toggle_mode": "クリックするたびに押下状態を切り替えます。",
-	"font_size": "文字の大きさをピクセル単位で指定します。",
-	"font_color": "文字の表示色を指定します。",
-	"font": "テキストの描画に使うフォントです。",
-	"focus_mode": "キーボードやクリックでフォーカスを受け取る条件です。",
-	"custom_minimum_size": "レイアウトで確保する最小の幅と高さです。",
-	"horizontal_alignment": "テキストの水平方向の配置を指定します。",
-	"vertical_alignment": "テキストの垂直方向の配置を指定します。",
-	"alignment": "コンテンツの配置を指定します。",
-	"spacing": "コンテナ内の要素の間隔をピクセル単位で指定します。",
-	"pressed": "ボタンを押すと発生します。メソッド名または接続設定を指定します。",
-	"full_rect": "親の領域いっぱいにアンカーを広げます。",
-	"groups": "所属するグループ名を文字列の配列で指定します。",
-	"Scene": "別の .tscn または .gdui を子として配置します。",
-	"Placeholder": "実行時に読み込める子シーンの参照を作成します。",
-	"ForEach": "配列の要素ごとに子のテンプレートを生成します。",
-	"If": "真偽値が true のときだけ子のテンプレートを表示します。",
-	"bind": "状態の値を参照します。対応する入力から状態も更新できます。",
-}
-
 # An edit describes only the token at the cursor. The rest of the line stays untouched.
 var start := 0
 var end := 0
@@ -68,6 +42,34 @@ func _match(pattern: String, text: String) -> RegExMatch:
 		_patterns[pattern] = regex
 	return _patterns[pattern].search(text)
 
+static func _description(key: String) -> String:
+	match key:
+		"text": return I18n.text("Text displayed by the control.")
+		"name": return I18n.text("The node name. You can use it in a signal target path.")
+		"script": return I18n.text("The script attached to this node.")
+		"visible": return I18n.text("Show or hide this node and its children.")
+		"disabled": return I18n.text("Disable button input.")
+		"button_pressed": return I18n.text("Whether the toggle button is pressed.")
+		"toggle_mode": return I18n.text("Toggle the pressed state on each click.")
+		"font_size": return I18n.text("Font size in pixels.")
+		"font_color": return I18n.text("Text color.")
+		"font": return I18n.text("The font used to draw the text.")
+		"focus_mode": return I18n.text("How the control can receive keyboard or mouse focus.")
+		"custom_minimum_size": return I18n.text("Minimum width and height reserved by the layout.")
+		"horizontal_alignment": return I18n.text("Horizontal text alignment.")
+		"vertical_alignment": return I18n.text("Vertical text alignment.")
+		"alignment": return I18n.text("Content alignment.")
+		"spacing": return I18n.text("Space between children in pixels.")
+		"pressed": return I18n.text("Emitted when the button is pressed. Specify a method name or connection options.")
+		"full_rect": return I18n.text("Extend the anchors to fill the parent.")
+		"groups": return I18n.text("Group names as an array of strings.")
+		"Scene": return I18n.text("Add another .tscn or .gdui as a child.")
+		"Placeholder": return I18n.text("Create a reference to a child scene to load at runtime.")
+		"ForEach": return I18n.text("Create a copy of the child template for each array item.")
+		"If": return I18n.text("Show the child template only when the condition is true.")
+		"bind": return I18n.text("Read a state value. Supported inputs can also update it.")
+	return ""
+
 func _offer(key: String, kind: int, type: String, detail: String, suffix := "", back := 0) -> void:
 	var pos := 0 if _prefix.is_empty() else key.findn(_prefix)
 	if pos < 0 and "_" in key and not "_" in _prefix:
@@ -85,7 +87,7 @@ func _offer(key: String, kind: int, type: String, detail: String, suffix := "", 
 		score -= 10
 	var common := COMMON.find(key)
 	score += common if common >= 0 else COMMON.size()
-	var help: String = DOCS.get(key, "")
+	var help := _description(key)
 	options.append({"key": key, "kind": kind, "type": type, "insert": key + suffix,
 		"back": back, "help": detail + ("\n" + help if help else ""), "score": score})
 
@@ -399,8 +401,8 @@ func _context(before: String, left: String) -> void:
 			var remaining := _line.substr(end).strip_edges()
 			var empty := start == end and (not remaining or remaining.begins_with(")") or remaining.begins_with("#"))
 			if call and empty and (ClassDB.is_parent_class(current.type, "Node") or Compiler.ALIASES.has(current.type)):
-				var label := "新規 @script を作成"
-				_offer(label, CodeEdit.KIND_CLASS, info.type, "このノードにスクリプトを埋め込みます。")
+				var label := I18n.text("Create New @script")
+				_offer(label, CodeEdit.KIND_CLASS, info.type, I18n.text("Embed a script in this node."))
 				options.back().create_script = current.type
 				options.back().score = 15
 		_paths("Script" if key == "script" else "PackedScene", info.get("type", ""))
@@ -421,8 +423,8 @@ func _context(before: String, left: String) -> void:
 			_string_option(label, CodeEdit.KIND_ENUM, type_string(prop.type), key + "  ·  " + label)
 	elif not _quoted:
 		if prop.type == TYPE_BOOL:
-			_offer("true", CodeEdit.KIND_CONSTANT, "bool", key + " を有効にします。")
-			_offer("false", CodeEdit.KIND_CONSTANT, "bool", key + " を無効にします。")
+			_offer("true", CodeEdit.KIND_CONSTANT, "bool", I18n.text("Enable %s.") % key)
+			_offer("false", CodeEdit.KIND_CONSTANT, "bool", I18n.text("Disable %s.") % key)
 		elif prop.get("hint") == PROPERTY_HINT_ENUM:
 			for entry in str(prop.hint_string).split(","):
 				var label := entry.get_slice(":", 0)
@@ -431,24 +433,28 @@ func _context(before: String, left: String) -> void:
 			_binding()
 
 const SNIPPETS := {
-	"入力欄": 'HStack(spacing: 8):\n    Text("Name")\n    LineEdit(placeholder_text: "Name")',
-	"確認ボタン": 'HStack(spacing: 8):\n    Spacer()\n    Button("Cancel")\n    Button("OK")',
-	"カード": 'PanelContainer:\n    VStack(spacing: 8):\n        Text("Title").font_size(24)\n        Text("Description")',
+	"InputRow": 'HStack(spacing: 8):\n    Text("Name")\n    LineEdit(placeholder_text: "Name")',
+	"ConfirmButtons": 'HStack(spacing: 8):\n    Spacer()\n    Button("Cancel")\n    Button("OK")',
+	"Card": 'PanelContainer:\n    VStack(spacing: 8):\n        Text("Title").font_size(24)\n        Text("Description")',
 }
+
+static func snippet_name(key: String) -> String:
+	match key:
+		"InputRow": return I18n.text("Input Row")
+		"ConfirmButtons": return I18n.text("Confirmation Buttons")
+		"Card": return I18n.text("Card")
+	return key
 
 func _classes_at_line_start() -> void:
 	if _line.substr(end).strip_edges().is_empty():
 		var indent := _line.left(start)
 		var step := "\t" if "\t" in indent else "    "
-		var keys := ["InputRow", "ConfirmButtons", "Card"]
-		var i := 0
 		for name in SNIPPETS:
 			var template: String = SNIPPETS[name]
 			var count := options.size()
-			_offer(keys[i], CodeEdit.KIND_CLASS, "スニペット・" + name, template)
+			_offer(name, CodeEdit.KIND_CLASS, I18n.text("Snippet · %s") % snippet_name(name), template)
 			if options.size() > count:
 				options[-1].insert = template.replace("    ", step).replace("\n", "\n" + indent)
-			i += 1
 	for alias in Compiler.ALIASES:
 		_offer(alias, CodeEdit.KIND_CLASS, Compiler.ALIASES[alias], "Godot  ·  " + Compiler.ALIASES[alias])
 	for name in _classes:
@@ -499,17 +505,17 @@ func _properties(info: Dictionary, modifier: bool) -> void:
 		elif p.get("hint") == PROPERTY_HINT_RANGE:
 			var limits := str(p.hint_string).split(",")
 			if limits.size() >= 2:
-				detail += "\n範囲  %s … %s%s" % [limits[0], limits[1], " +" if "or_greater" in limits else ""]
+				detail += "\n" + I18n.text("Range  %s … %s%s") % [limits[0], limits[1], " +" if "or_greater" in limits else ""]
 		if p.get("usage", 0) & PROPERTY_USAGE_SCRIPT_VARIABLE and info.script:
 			var initial = info.script.get_property_default_value(key)
 			if initial != null and not initial is Object:
-				detail += "\n既定値  " + var_to_str(initial).left(50)
+				detail += "\n" + I18n.text("Default  %s") % var_to_str(initial).left(50)
 		elif p.has("theme_default"):
-			detail += "\nテーマの既定値  " + var_to_str(p.theme_default)
+			detail += "\n" + I18n.text("Theme default  %s") % var_to_str(p.theme_default)
 		elif p.has("name") and not "/" in str(p.name):
 			var value = ClassDB.class_get_property_default_value(info.type, p.name)
 			if value != null and not value is Object:
-				detail += "\n既定値  " + var_to_str(value).replace("\n", " ").left(50)
+				detail += "\n" + I18n.text("Default  %s") % var_to_str(value).replace("\n", " ").left(50)
 		_offer(key, CodeEdit.KIND_MEMBER, type, detail, suffix, back)
 	for key in info.signals:
 		var name: String = "on_" + key if _prefix.begins_with("on") else key
@@ -518,7 +524,7 @@ func _properties(info: Dictionary, modifier: bool) -> void:
 func _binding() -> void:
 	for section in _sections:
 		if section.type == "state":
-			_offer("bind", CodeEdit.KIND_FUNCTION, "State", "bind(key)", "()", 1)
+			_offer("bind", CodeEdit.KIND_FUNCTION, I18n.text("State"), "bind(key)", "()", 1)
 			return
 
 func _state_options(required := TYPE_NIL) -> void:
@@ -621,7 +627,7 @@ func _connection_object(current: Dictionary, left: String) -> void:
 	var spec := fragment.substr(opening)
 	if _match('"target"\\s*:\\s*$', spec):
 		var root := _root_node()
-		_offer(".", CodeEdit.KIND_CONSTANT, "NodePath", "ルートノード", _close_quote())
+		_offer(".", CodeEdit.KIND_CONSTANT, "NodePath", I18n.text("Root node"), _close_quote())
 		for node in _nodes:
 			var part = node
 			var names := PackedStringArray()
@@ -632,7 +638,7 @@ func _connection_object(current: Dictionary, left: String) -> void:
 				names.insert(0, name)
 				part = part.parent
 			if names and is_same(part, root):
-				_offer("/".join(names), CodeEdit.KIND_CONSTANT, node.type, "シグナル接続先", _close_quote())
+				_offer("/".join(names), CodeEdit.KIND_CONSTANT, node.type, I18n.text("Signal target"), _close_quote())
 		return
 	if not _match('"method"\\s*:\\s*$', spec):
 		return

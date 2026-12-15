@@ -20,6 +20,7 @@ func _verify_project_paths() -> void:
 func run() -> void:
 	var studio := Studio.new()
 	add_child(studio)
+	verify_editor_language(studio)
 	check(studio.path == Studio.SAMPLE and studio.preview.viewport.size == Vector2i(1280, 720) and studio.preview._root != null, "Open the photo mode demo on startup")
 	var packed := Studio.Compiler.new().pack("""Label:
     script: "res://tests/meter.gd"
@@ -130,6 +131,39 @@ func run() -> void:
 	if failures == 0:
 		print("PASS: inspector, undo, reorder, CRLF, save, reload and conflict detection")
 
+func verify_editor_language(studio: Studio) -> void:
+	var locale := TranslationServer.get_tool_locale()
+	check(studio.view_buttons[0].text == localized("Code", "コード"), "Translate the view selector")
+	check(studio.play.text == localized("Interact", "操作"), "Translate the preview toolbar")
+	check(studio.code._commands["VStack"] == localized("Wrap in VStack", "VStack で囲む"), "Translate the source menu")
+	check(studio.code._commands["snippet/Card"] == localized("Insert Card", "挿入　カード"), "Keep snippet IDs stable")
+	check(localized("Wheel to zoom", "ホイールで拡大縮小") in studio.preview.tooltip_text, "Translate preview hints")
+	var compiler := Studio.Compiler.new()
+	compiler.build("Button:\n    bogus: true")
+	check(compiler.doc.error == localized("Unknown property 'bogus' on Button.", "プロパティ「bogus」は Button にありません。"), "Format compiler errors")
+	compiler.build("Label:\n    text:")
+	check(compiler.doc.error == localized("Incomplete value for 'text'.", "「text」の値が不完全です。"), "Translate parser errors")
+	var converter := Studio.SceneConverter.new()
+	converter.convert_scene(PackedScene.new())
+	check(converter.error == localized("Empty and inherited scenes cannot be converted.", "空のシーンと継承シーンは変換できません。"), "Translate conversion errors")
+	var catalog := load(Studio.I18n.DIRECTORY + "ja.po") as Translation
+	var keys := FileAccess.get_file_as_string("res://tests/messages.json")
+	var messages: Array = JSON.parse_string(keys)
+	check(catalog.get_message_count() == messages.size(), "Match the catalog and the template")
+	var specifiers := RegEx.create_from_string("%[a-z%]")
+	var tokens := func(value): return specifiers.search_all(value).map(func(hit): return hit.get_string())
+	for key: String in messages:
+		var translated := String(catalog.get_message(key))
+		check(not translated.is_empty(), "Missing translation for " + key)
+		check(tokens.call(key) == tokens.call(translated), "Preserve placeholders in " + key)
+		check(Studio.I18n.text(key) == localized(key, translated), "Resolve editor message " + key)
+	check(Studio.I18n.text("Untranslated") == "Untranslated", "Fall back to English")
+	if not failures:
+		print("PASS: editor locale ", locale, " (", messages.size(), " messages)")
+
+func localized(english: String, japanese: String) -> String:
+	return japanese if TranslationServer.get_tool_locale().begins_with("ja") else english
+
 func verify_script_fixes(studio: Studio) -> void:
 	var code := studio.code
 	var editor := EditorInterface.get_script_editor()
@@ -197,7 +231,7 @@ func verify_script_fixes(studio: Studio) -> void:
 	var unused := 'Label.script(Used)\n@script("Draft"):\n    extends Button\n    func unfinished(\n@script("Used"):\n    extends Label\n'
 	studio._load_text(file, unused)
 	check(code._issues.size() == 1 and code._issues[1].unused and studio.status.text.contains("Draft"), "Warn for an unused broken draft")
-	check(code._get_tooltip(Vector2(4, code.get_line_height() * 1.5)).contains("参照されていません"), "Explain the unused marker on hover")
+	check(code._get_tooltip(Vector2(4, code.get_line_height() * 1.5)).contains(localized("is unused", "参照されていません")), "Explain the unused marker on hover")
 	var export_path := "user://quick_fixes_%d.tscn" % Time.get_ticks_usec()
 	studio._action = "export"
 	studio._file_selected(export_path)
@@ -296,7 +330,7 @@ func verify_scripts(studio: Studio) -> void:
 		mirror.close()
 		code.text = merged.replace("# second save", "# changed in UI")
 		studio.workspace.poll(studio)
-		check(code.text.contains("# changed in UI") and FileAccess.get_file_as_string(file) == merged and studio.status.text.contains("自動統合できません"), "Preserve both versions when the same block changed")
+		check(code.text.contains("# changed in UI") and FileAccess.get_file_as_string(file) == merged and studio.status.text.contains(localized("Could not merge changes automatically", "自動統合できません")), "Preserve both versions when the same block changed")
 		studio._load_text(file, merged)
 		studio.workspace.poll(studio)
 		check(code.text.contains("# third save"), "Resume sync once the original block is restored")
@@ -332,7 +366,7 @@ func verify_completion(studio: Studio) -> void:
 	var names := matches(resolver, 'VStack:\n    Button("Start").|')
 	check(names.has_all(["disabled", "pressed", "font_size", "font_color", "font"]), "Members immediately after dot")
 	check(names.disabled.type == "bool" and names.pressed.type == "signal", "Prefer actual members to conflicting style names")
-	check(names.font_size.type == "int" and names.font_size.help.contains("ピクセル"), "Completion type and docs")
+	check(names.font_size.type == "int" and names.font_size.help.contains(localized("pixels", "ピクセル")), "Completion type and docs")
 	check("font_size" in matches(resolver, 'Text("# .").ont_si|'), "Substring filtering ignores punctuation inside strings")
 	check("font_size" in matches(resolver, 'Text("Hello")\n    .font_s|'), "Continuation modifier")
 	check("disabled" in matches(resolver, 'Button("Hello", disa|)'), "Named arguments")
@@ -434,8 +468,8 @@ func verify_diagnostics(studio: Studio) -> void:
 func verify_hover(studio: Studio) -> void:
 	var hints := studio.code.hints
 	var info := hints.help_at("Button().disabled(true)", 0, 12)
-	check("bool" in info and "無効" in info and "false" in info, "Explain property type, default and use")
-	check("テーマの既定値" in hints.help_at("Text().font_size(24)", 0, 9), "Include the native theme fallback on hover")
+	check("bool" in info and localized("Disable", "無効") in info and "false" in info, "Explain property type, default and use")
+	check(localized("Theme default", "テーマの既定値") in hints.help_at("Text().font_size(24)", 0, 9), "Include the native theme fallback on hover")
 	check(not hints.help_at('Text("disabled")', 0, 9), "No hover on ordinary strings")
 
 func verify_zoom(studio: Studio) -> void:
@@ -590,10 +624,14 @@ func verify_locales(studio: Studio) -> void:
 	var trans := Translation.new()
 	trans.locale = "ja"
 	trans.add_message("TITLE", "タイトル")
+	trans.add_message("Save", "プロジェクトの保存")
 	TranslationServer.get_or_add_domain(studio.preview_domain).add_translation(trans)
 	studio._load_text("", 'VStack:\n    Text("TITLE")\n')
 	studio.locale_menu.index_pressed.emit(2)
 	check(studio.preview._root.get_child(0).tr("TITLE") == "タイトル" and TranslationServer.get_locale() == before, "Localize only preview children")
+	check(studio.preview._root.get_child(0).tr("Save") == "プロジェクトの保存", "Preview uses the project catalog")
+	check(Studio.I18n.text("Save") == localized("Save", "保存"), "The project cannot override editor messages")
+	check(studio.play.text == localized("Interact", "操作"), "Changing the preview language keeps the editor language")
 	studio.locale_menu.index_pressed.emit(0)
 
 func verify_theme_override(studio: Studio) -> void:
@@ -729,7 +767,7 @@ func verify_asset_fields(studio: Studio) -> void:
 	studio._load_text("", FileAccess.get_file_as_string("res://examples/main_menu.gdui"))
 	studio._select(5, true)
 	var menus := studio.inspector.find_children("*", "MenuButton", true, false)
-	check(menus.any(func(menu): return menu.text == Studio._ui("接続メソッドを選択", "Choose Handler") and menu.get_popup().item_count > 0), "Offer matching signal handlers")
+	check(menus.any(func(menu): return menu.text == localized("Choose Handler", "接続メソッドを選択") and menu.get_popup().item_count > 0), "Offer matching signal handlers")
 
 func verify_display_modes(studio: Studio) -> void:
 	studio._load_text("", 'Text("Before")')
