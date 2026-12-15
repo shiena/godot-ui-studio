@@ -112,6 +112,7 @@ func run() -> void:
 	verify_component(studio)
 	verify_embed_file(studio)
 	verify_state_extraction(studio)
+	verify_syntax(studio)
 	verify_completion(studio)
 	verify_scripts(studio)
 	verify_script_fixes(studio)
@@ -628,3 +629,10 @@ func verify_state_extraction(studio: Studio) -> void:
 	studio.code._go_to(Vector2i(6, 2))
 	studio._command("state")
 	check('text_text_2: "Y"' in studio.code.text, "Keep existing keys")
+
+func verify_syntax(studio: Studio) -> void:
+	studio._load_text("", 'VStack(spacing: 8): # root\n    name: "Group" # keep\n    Button("B")')
+	studio._command("inline")
+	check('VStack(spacing: 8, name: "Group"): # root' in studio.code.text and "# keep" in studio.code.text, "Inline properties and retain comments")
+	studio._command("block")
+	check('    name: "Group"' in studio.code.text and studio._nodes.size() == 2, "Expand arguments into the block")

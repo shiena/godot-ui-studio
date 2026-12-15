@@ -1105,6 +1105,10 @@ func _command(action: String) -> void:
 		var source := change.extract_state(code._cursor())
 		_apply_source(source, change.error, first)
 		return
+	if action in ["inline", "block"]:
+		var source := change.properties(first, action == "inline")
+		_apply_source(source, change.error, first)
+		return
 	if action == "component":
 		if not change.nodes.has(first) or change.parents[first] < 0:
 			status.text = "切り出す子ノードを選択してください。"

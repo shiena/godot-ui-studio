@@ -292,3 +292,35 @@ func extract_state(pos: Vector2i) -> String:
 				lines.insert(doc.root.line, "@state:\n    " + entry + "\n")
 			return "\n".join(lines)
 	return fail("バインドする固定値にカーソルを合わせてください。")
+
+func properties(first: int, inline: bool) -> String:
+	if not nodes.has(first) or not nodes[first].props:
+		return fail("プロパティのあるノードを選択してください。")
+	var node: Dictionary = nodes[first]
+	var args := PackedStringArray()
+	var remove := {}
+	for key in node.props:
+		var span: Dictionary = node.props[key]
+		var label := lines[span.line].substr(span.first, span.start - span.first).strip_edges().trim_prefix(".").trim_suffix("(").trim_suffix(":").strip_edges()
+		args.append((label if label else key) + ": " + span.raw)
+		if span.line > first:
+			remove[span.line] = span.last
+	var header: String = node.indent + node.type
+	var tail := lines[first].substr(node.header_end).strip_edges().trim_prefix(":").strip_edges()
+	if inline:
+		header += "(" + ", ".join(args) + ")"
+	if not inline or node.children:
+		header += ":"
+	var replacement := PackedStringArray([header + (" " + tail if tail else "")])
+	var indent: String = node.body_indent if node.body_indent else node.indent + ("\t" if "\t" in node.indent else "    ")
+	if not inline:
+		for arg in args:
+			replacement.append(indent + arg)
+	for i in range(first + 1, node.last + 1):
+		if remove.has(i):
+			var comment := lines[i].substr(remove[i]).strip_edges()
+			if comment.begins_with("#"):
+				replacement.append(indent + comment)
+		else:
+			replacement.append(lines[i])
+	return splice(first, node.last, replacement)
