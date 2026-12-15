@@ -107,6 +107,7 @@ func run() -> void:
 	verify_locales(studio)
 	verify_theme_override(studio)
 	verify_temporary_state(studio)
+	verify_png(studio)
 	verify_completion(studio)
 	verify_scripts(studio)
 	verify_script_fixes(studio)
@@ -584,3 +585,8 @@ func verify_temporary_state(studio: Studio) -> void:
 	check(studio.preview._root.text == "3", "Reject invalid state type")
 	studio._preview_option(7)
 	check(studio.preview._root.text == "7", "Reset temporary state")
+
+func verify_png(studio: Studio) -> void:
+	studio._action = "png"
+	studio._file_selected("res://invalid.gdui")
+	check(studio.status.text.contains("PNG"), "Prevent overwriting non-PNG files")

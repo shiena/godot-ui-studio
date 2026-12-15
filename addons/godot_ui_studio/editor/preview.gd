@@ -231,3 +231,16 @@ func _draw_guides(canvas: Rect2, color: Color) -> void:
 	draw_rect(Rect2(0, 0, size.x, 46), Color(0, 0, 0, 0.8))
 	draw_string(get_theme_default_font(), Vector2(5, 16), "%d×%d  min %d×%d" % [info.rect.size.x, info.rect.size.y, info.min.x, info.min.y], HORIZONTAL_ALIGNMENT_LEFT, -1, 13)
 	draw_string(get_theme_default_font(), Vector2(5, 37), "← %d  ↑ %d  → %d  ↓ %d" % [info.before.x, info.before.y, info.after.x, info.after.y], HORIZONTAL_ALIGNMENT_LEFT, -1, 13)
+
+func capture(file: String) -> Error:
+	if not _root or DisplayServer.get_name() == "headless":
+		return ERR_UNAVAILABLE
+	var selected := _selected
+	var visible_before := _highlight.visible
+	_highlight.hide()
+	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+	await RenderingServer.frame_post_draw
+	viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_PARENT_VISIBLE
+	_highlight.visible = visible_before and not interactive and selected == _selected
+	var image := viewport.get_texture().get_image()
+	return image.save_png(file) if image and not image.is_empty() else ERR_CANT_CREATE

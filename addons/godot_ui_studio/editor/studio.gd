@@ -176,6 +176,7 @@ func _ready() -> void:
 	grid.size_flags_horizontal = SIZE_EXPAND_FILL
 	comparison_scroll.add_child(grid)
 	_setup_locales()
+	tools_menu.get_popup().add_item("PNG を保存…", 8)
 	tools_menu.get_popup().add_item("状態を一時変更…", 6)
 	tools_menu.get_popup().add_item("状態をリセット", 7)
 	add_child(state_dialog)
@@ -367,6 +368,8 @@ func _choose(action: String) -> void:
 	dialog.file_mode = EditorFileDialog.FILE_MODE_OPEN_FILE if action in ["open", "theme"] else EditorFileDialog.FILE_MODE_SAVE_FILE
 	if action == "open":
 		dialog.filters = PackedStringArray(["*.gdui,*.tscn ; UI Studio / Godot Scene"])
+	elif action == "png":
+		dialog.filters = PackedStringArray(["*.png ; PNG"])
 	elif action == "theme":
 		dialog.filters = PackedStringArray(["*.tres,*.res ; Theme"])
 	elif action in ["extract", "external"]:
@@ -392,6 +395,14 @@ func _file_selected(file: String) -> void:
 		status.text = "別のタブで開いているファイルです。"
 		return
 	match _action:
+		"png":
+			if not file.to_lower().ends_with(".png"):
+				status.text = "PNG ファイルを指定してください。"
+				return
+			var result := await preview.capture(file)
+			status.text = ("保存しました　" + file) if result == OK else error_string(result)
+			if result == OK:
+				EditorInterface.get_resource_filesystem().update_file(file)
 		"theme":
 			var theme_resource := load(file) as Theme
 			if theme_resource:
@@ -1130,6 +1141,9 @@ func _preview_option(id: int) -> void:
 				data[key] = state.get_value(key)
 			state_text.text = JSON.stringify(data, "    ", false, true)
 			state_dialog.popup_centered()
+	elif id == 8:
+		_choose("png")
+		dialog.current_file = (path.get_file().get_basename() if path else "preview") + ".png"
 	elif id == 4:
 		_choose("theme")
 	elif id == 5:
