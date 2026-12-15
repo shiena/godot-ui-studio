@@ -22,6 +22,7 @@ var workspace := ScriptWorkspace.new()
 var _extract_id := ""
 var _external_id := ""
 var tabs := TabBar.new()
+var crumbs := HBoxContainer.new()
 var center: VBoxContainer
 var _buffers: Array[Dictionary] = []
 var _active := -1
@@ -106,6 +107,12 @@ func _ready() -> void:
 		code._history.append(code._cursor())
 		code._go_to(references.get_item_metadata(i)))
 	center = _pane(rest, "ソース")
+	center.get_child(0).hide()
+	var trail := ScrollContainer.new()
+	trail.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	trail.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	trail.add_child(crumbs)
+	center.add_child(trail)
 	center.size_flags_horizontal = SIZE_EXPAND_FILL
 	var right := VSplitContainer.new()
 	right.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -581,6 +588,7 @@ func _refresh() -> void:
 	_syncing = true
 	outline.clear()
 	_items.clear()
+	_breadcrumbs(null)
 	_nodes.clear()
 	_clear_fields()
 	_syncing = false
@@ -807,6 +815,7 @@ func _select(line: int, jump: bool) -> void:
 		code.center_viewport_to_caret()
 	if _selected != line:
 		_selected = line
+		_breadcrumbs(_items[line])
 		_fields(line)
 	_syncing = false
 
@@ -1118,3 +1127,22 @@ func _compare(by_data: bool) -> void:
 		view.display(root, compiler.controls)
 		view.picked.connect(func(line): view.select(line))
 	comparison.popup_centered_clamped(Vector2i(960, 640), 0.85)
+
+func _breadcrumbs(item: TreeItem) -> void:
+	for child in crumbs.get_children():
+		crumbs.remove_child(child)
+		child.queue_free()
+	while item:
+		var line: int = item.get_metadata(0)
+		var node: Dictionary = _nodes[line]
+		var title_text: String = node.props.name.raw.trim_prefix('"').trim_suffix('"') if node.props.has("name") else node.type
+		var link := _button(crumbs, title_text + ("  ›" if crumbs.get_child_count() else ""), _select.bind(line, true))
+		link.flat = true
+		crumbs.move_child(link, 0)
+		item = item.get_parent()
+	if crumbs.get_child_count():
+		_scroll_trail.call_deferred()
+
+func _scroll_trail() -> void:
+	if crumbs.get_child_count():
+		crumbs.get_parent().ensure_control_visible(crumbs.get_child(-1))

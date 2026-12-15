@@ -103,6 +103,7 @@ func run() -> void:
 	verify_compare(studio)
 	verify_references(studio)
 	verify_snippets(studio)
+	verify_breadcrumbs(studio)
 	verify_completion(studio)
 	verify_scripts(studio)
 	verify_script_fixes(studio)
@@ -538,3 +539,10 @@ func verify_snippets(studio: Studio) -> void:
 		check(studio._nodes.size() >= 4, "Insert template " + key)
 		studio.code.undo()
 		check(studio.code.text == "VStack\n", "Undo a nested template")
+
+func verify_breadcrumbs(studio: Studio) -> void:
+	studio._load_text("", 'VStack:\n    HStack:\n        Text("Path")\n')
+	studio._select(2, true)
+	check(studio.crumbs.get_child_count() == 3, "Show the parent path")
+	studio.crumbs.get_child(1).pressed.emit()
+	check(studio.code.get_caret_line() == 1, "Navigate to parent")
