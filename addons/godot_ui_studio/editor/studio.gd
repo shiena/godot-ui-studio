@@ -2,6 +2,7 @@
 extends VBoxContainer
 
 const Compiler = preload("../language/compiler.gd")
+const SceneConverter = preload("../language/scene_converter.gd")
 const Outline = preload("outline.gd")
 const Preview = preload("preview.gd")
 const SAMPLE := "res://examples/main_menu.gdui"
@@ -21,6 +22,7 @@ var path := ""
 var baseline := ""
 var _crlf := false
 var _action := ""
+var _converted_source := ""
 var _pending: Callable
 var _compiler: Compiler
 var _compiled := ""
@@ -159,7 +161,12 @@ func _guard_switch(action: Callable) -> void:
 func _choose(action: String) -> void:
 	_action = action
 	dialog.file_mode = EditorFileDialog.FILE_MODE_OPEN_FILE if action == "open" else EditorFileDialog.FILE_MODE_SAVE_FILE
-	dialog.filters = PackedStringArray(["*.tscn ; Godot Scene"]) if action == "export" else PackedStringArray(["*.gdui ; UI Studio"])
+	if action == "open":
+		dialog.filters = PackedStringArray(["*.gdui,*.tscn ; UI Studio / Godot Scene"])
+	elif action == "export":
+		dialog.filters = PackedStringArray(["*.tscn ; Godot Scene"])
+	else:
+		dialog.filters = PackedStringArray(["*.gdui ; UI Studio"])
 	dialog.current_dir = path.get_base_dir() if path != "" else "res://"
 	dialog.current_file = ""
 	if action == "export":
@@ -170,6 +177,13 @@ func _file_selected(file: String) -> void:
 	match _action:
 		"open":
 			_open(file)
+		"convert":
+			if file.get_extension().to_lower() != "gdui" or _converted_source.is_empty():
+				status.text = "変換先には .gdui ファイルを指定してください。"
+				return
+			if _write(file, _converted_source):
+				_load_text(file, _converted_source)
+				_converted_source = ""
 		"new":
 			if _write(file, TEMPLATE):
 				_load_text(file, TEMPLATE)
@@ -196,11 +210,24 @@ func open_document(file: String) -> void:
 		_guard_switch(func(): _open(file))
 
 func _open(file: String) -> void:
+	if file.get_extension().to_lower() == "tscn":
+		var converter := SceneConverter.new()
+		_converted_source = converter.convert_file(file)
+		if _converted_source.is_empty():
+			status.text = converter.error
+			return
+		# Let the open dialog finish closing before reusing it as a save dialog.
+		_choose_conversion_target.call_deferred(file)
+		return
 	var handle := FileAccess.open(file, FileAccess.READ)
 	if not handle:
 		status.text = "読み込みに失敗しました　" + error_string(FileAccess.get_open_error())
 		return
 	_load_text(file, handle.get_as_text())
+
+func _choose_conversion_target(scene_file: String) -> void:
+	_choose("convert")
+	dialog.current_path = scene_file.get_basename() + ".gdui"
 
 func _load_text(file: String, source: String) -> void:
 	path = file
@@ -392,9 +419,11 @@ func _fields(line: int) -> void:
 	value_input.text_submitted.connect(func(value): _patch_property(line, key_input.text, value))
 
 func _patch_property(line: int, key: String, value: String) -> void:
-	if code.text != _compiled or not _nodes.has(line) or not key.is_valid_identifier() or value.strip_edges() == "":
+	if code.text != _compiled or not _nodes.has(line) or value.strip_edges() == "":
 		return
 	var node: Dictionary = _nodes[line]
+	if not node.props.has(key) and not key.is_valid_identifier():
+		return
 	var row := line
 	var first: int = node.header_end
 	var last := first

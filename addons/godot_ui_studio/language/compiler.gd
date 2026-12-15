@@ -54,14 +54,19 @@ func _build_node(node: Dictionary, parent: Control, root: Control) -> Control:
 		control.owner = root
 	else:
 		root = control
-		control.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		if node.props.get("full_rect", {}).get("raw", "true") == "true":
+			control.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if node.type == "Spacer":
 		control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		control.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	controls[node.line] = control
 	var properties := {}
 	for info in control.get_property_list():
-		if info.usage & PROPERTY_USAGE_EDITOR and not info.usage & (PROPERTY_USAGE_GROUP | PROPERTY_USAGE_SUBGROUP | PROPERTY_USAGE_CATEGORY | PROPERTY_USAGE_READ_ONLY):
+		if info.usage & (PROPERTY_USAGE_GROUP | PROPERTY_USAGE_SUBGROUP | PROPERTY_USAGE_CATEGORY):
+			continue
+		# Serialized layout properties can be read-only in the Inspector under a Container.
+		var editable: bool = info.usage & PROPERTY_USAGE_EDITOR and not info.usage & PROPERTY_USAGE_READ_ONLY
+		if info.usage & PROPERTY_USAGE_STORAGE or editable:
 			properties[str(info.name)] = info
 	for key: String in node.props:
 		var span: Dictionary = node.props[key]
@@ -76,6 +81,10 @@ func _build_node(node: Dictionary, parent: Control, root: Control) -> Control:
 
 func _apply(control: Control, root: Control, key: String, span: Dictionary, properties: Dictionary) -> void:
 	var raw: String = span.raw
+	if key == "full_rect":
+		if control != root or raw not in ["true", "false"]:
+			_error(span.line, "full_rect expects a boolean on the root control.")
+		return
 	if key == "script":
 		var path = _string_value(raw)
 		if control != root or typeof(path) != TYPE_STRING or not path.begins_with("res://") or not ResourceLoader.exists(path, "Script"):
@@ -157,6 +166,12 @@ func _value(raw: String, info: Dictionary) -> Variant:
 			var literal := raw
 			if raw.begins_with("Color(") and raw.ends_with(")"):
 				literal = raw.trim_prefix("Color(").trim_suffix(")").strip_edges()
+				var components := literal.split(",")
+				if components.size() == 4:
+					for component in components:
+						if not component.strip_edges().is_valid_float():
+							return null
+					return Color(components[0].to_float(), components[1].to_float(), components[2].to_float(), components[3].to_float())
 			var color = _string_value(literal)
 			if typeof(color) == TYPE_STRING and Color.html_is_valid(color):
 				return Color.html(color)

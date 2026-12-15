@@ -48,6 +48,9 @@ func parse(source: String) -> void:
 			if key == "":
 				_fail("Expected a control or property name.")
 			elif key[0] == key[0].to_lower():
+				while _peek() == "/":
+					_pos += 1
+					key += "/" + _identifier()
 				if parent.is_empty() or not parent.block:
 					_fail("Properties belong inside a control block.")
 				elif _take(":"):

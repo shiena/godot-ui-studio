@@ -1,0 +1,23 @@
+[gd_scene format=3]
+
+[node name="Panel" type="PanelContainer"]
+offset_left = 24.0
+offset_top = 18.0
+offset_right = 304.0
+offset_bottom = 138.0
+
+[node name="Options" type="VBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="Options"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.125, 0.625, 0.875, 1)
+theme_override_font_sizes/font_size = 24
+text = "Audio"
+
+[node name="Music" type="CheckButton" parent="Options"]
+layout_mode = 2
+button_pressed = true
+text = "Music"

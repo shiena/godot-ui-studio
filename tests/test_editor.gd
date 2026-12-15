@@ -10,6 +10,8 @@ func _enter_tree() -> void:
 func run() -> void:
 	var studio := Studio.new()
 	add_child(studio)
+	var converter := Studio.SceneConverter.new()
+	check(converter.convert_file("res://examples/panel.tscn") != "", "Convert stored layout properties in editor: " + converter.error)
 	var source := "VStack(spacing: 8):\r\n    Text(\"前 # \").font_size(20)  # keep\r\n    Button(\"後\")\r\n"
 	var tmp := "user://ui_studio_editor_%d.gdui" % Time.get_ticks_usec()
 	var file := FileAccess.open(tmp, FileAccess.WRITE)

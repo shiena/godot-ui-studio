@@ -16,6 +16,8 @@ class FileMenu extends EditorContextMenuPlugin:
 		var paths: PackedStringArray = data.get("selected_files", PackedStringArray())
 		if paths.size() == 1 and paths[0].get_extension().to_lower() == "gdui":
 			add_context_menu_item("UI Studio で開く", func(_context): requested.emit(paths[0]))
+		elif paths.size() == 1 and paths[0].get_extension().to_lower() == "tscn":
+			add_context_menu_item(".gdui に変換", func(_context): requested.emit(paths[0]))
 
 func _enter_tree() -> void:
 	importer = Importer.new()

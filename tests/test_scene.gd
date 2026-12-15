@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Compiler = preload("res://addons/godot_ui_studio/language/compiler.gd")
+const SceneConverter = preload("res://addons/godot_ui_studio/language/scene_converter.gd")
 const SOURCE := "res://examples/main_menu.gdui"
 var failures := 0
 
@@ -44,10 +45,46 @@ func _initialize() -> void:
 		var temp := "user://ui_studio_test_%d.tscn" % Time.get_ticks_usec()
 		check(ResourceSaver.save(exported, temp) == OK, "Export .tscn")
 		verify_counter(ResourceLoader.load(temp, "PackedScene", ResourceLoader.CACHE_MODE_IGNORE))
+		var converter := SceneConverter.new()
+		var converted := converter.convert_file(temp)
+		check(converted != "", "Convert exported scene: " + converter.error)
+		if converted != "":
+			verify_counter(compiler.pack(converted))
 		DirAccess.remove_absolute(temp)
+	verify_conversion()
 	if failures == 0:
 		print("PASS: DSL, source ranges, diagnostics, preview, import, scene export and signals")
 	quit(1 if failures else 0)
+
+func verify_conversion() -> void:
+	var converter := SceneConverter.new()
+	var source := converter.convert_file("res://examples/panel.tscn")
+	check(source != "", "Convert hand-authored scene: " + converter.error)
+	if source != "":
+		var compiler := Compiler.new()
+		var panel := compiler.build(source)
+		check(panel != null, compiler.doc.error)
+		if panel:
+			check(panel.name == &"Panel" and panel.anchor_right == 0 and panel.offset_left == 24 and panel.offset_bottom == 138, "Preserve native root layout")
+			var title: Label = panel.get_node("%Title")
+			check(title.text == "Audio" and title.get_theme_color("font_color") == Color(0.125, 0.625, 0.875), "Preserve unique names and exact theme colors")
+			check(panel.get_node("Options/Music").button_pressed and title.get_index() == 0, "Preserve sibling order and control values")
+			panel.free()
+	check(converter.convert_file("res://examples/demo.tscn") == "" and converter.error.contains("Node"), "Report unsupported nodes")
+	var scene := PackedScene.new()
+	var group := VBoxContainer.new()
+	var panel := Panel.new()
+	panel.name = "Card"
+	group.add_child(panel)
+	panel.owner = group
+	panel.add_theme_stylebox_override("panel", StyleBoxFlat.new())
+	scene.pack(group)
+	check(converter.convert_scene(scene) == "" and converter.error.contains("Card") and converter.error.contains("theme_override_styles/panel"), "Identify unsupported embedded resources")
+	panel.remove_theme_stylebox_override("panel")
+	panel.add_to_group("cards", true)
+	scene.pack(group)
+	check(converter.convert_scene(scene) == "" and converter.error.contains("Card") and converter.error.contains("グループ"), "Report unsupported groups")
+	group.free()
 
 func verify_counter(scene: PackedScene) -> void:
 	check(scene != null, "Load packed scene")
