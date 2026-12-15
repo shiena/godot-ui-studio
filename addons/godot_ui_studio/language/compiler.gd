@@ -8,6 +8,7 @@ const ALIASES := {"VStack": "VBoxContainer", "HStack": "HBoxContainer", "ZStack"
 
 var doc := Document.new()
 var controls := {}
+var _exports: Array[Dictionary] = []
 var _signals: Array[Dictionary] = []
 var _scripts: Dictionary[Control, Script] = {}
 
@@ -15,6 +16,7 @@ var _scripts: Dictionary[Control, Script] = {}
 func build(source: String, preview := true) -> Control:
 	controls.clear()
 	_signals.clear()
+	_exports.clear()
 	doc.parse(source)
 	if not doc.error.is_empty():
 		return null
@@ -68,7 +70,14 @@ func _build_node(node: Dictionary, parent: Control, root: Control) -> Control:
 		var editable: bool = info.usage & PROPERTY_USAGE_EDITOR and not info.usage & PROPERTY_USAGE_READ_ONLY
 		if info.usage & PROPERTY_USAGE_STORAGE or editable:
 			properties[str(info.name)] = info
+	if node.props.has("script"):
+		var span: Dictionary = node.props.script
+		_read_script(control, span, properties)
+		if not doc.error.is_empty():
+			return control
 	for key: String in node.props:
+		if key == "script":
+			continue
 		var span: Dictionary = node.props[key]
 		_apply(control, root, key, span, properties)
 		if not doc.error.is_empty():
@@ -79,24 +88,32 @@ func _build_node(node: Dictionary, parent: Control, root: Control) -> Control:
 			break
 	return control
 
+func _read_script(control: Control, span: Dictionary, properties: Dictionary) -> void:
+	var path = _string_value(span.raw)
+	if typeof(path) != TYPE_STRING or not path.begins_with("res://") or not ResourceLoader.exists(path, "Script"):
+		_error(span.line, "Expected a project script path for %s." % control.get_class())
+		return
+	var script := load(path) as Script
+	if not script or script.is_abstract() or not ClassDB.is_parent_class(control.get_class(), script.get_instance_base_type()):
+		_error(span.line, "Cannot attach '%s' to %s." % [path, control.get_class()])
+		return
+	_scripts[control] = script
+	while script:
+		for info in script.get_script_property_list():
+			if info.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and info.usage & PROPERTY_USAGE_STORAGE:
+				var name := str(info.name)
+				if not properties.has(name):
+					properties[name] = info
+		script = script.get_base_script()
+
 func _apply(control: Control, root: Control, key: String, span: Dictionary, properties: Dictionary) -> void:
 	var raw: String = span.raw
 	if key == "full_rect":
 		if control != root or raw not in ["true", "false"]:
 			_error(span.line, "full_rect expects a boolean on the root control.")
 		return
-	if key == "script":
-		var path = _string_value(raw)
-		if typeof(path) != TYPE_STRING or not path.begins_with("res://") or not ResourceLoader.exists(path, "Script"):
-			_error(span.line, "Expected a project script path for %s." % control.get_class())
-			return
-		var script := load(path) as Script
-		if not script or script.is_abstract() or not ClassDB.is_parent_class(control.get_class(), script.get_instance_base_type()):
-			_error(span.line, "Cannot attach '%s' to %s." % [path, control.get_class()])
-			return
-		_scripts[control] = script
-		return
-	if control.has_signal(key):
+	var script: Script = _scripts.get(control)
+	if control.has_signal(key) or (script and script.has_script_signal(key)):
 		var entries = raw if raw.is_valid_identifier() else data_literal(raw)
 		if not entries is Array:
 			entries = [entries]
@@ -142,7 +159,10 @@ func _apply(control: Control, root: Control, key: String, span: Dictionary, prop
 	if value == null:
 		_error(span.line, "Invalid value for '%s': %s" % [key, raw])
 		return
-	control.set(path, value)
+	if info.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
+		_exports.append({"node": control, "path": path, "value": value})
+	else:
+		control.set(path, value)
 
 func _string_value(raw: String) -> Variant:
 	if not raw.begins_with("\""):
@@ -259,6 +279,8 @@ func _wire(root: Control, preview: bool) -> void:
 		return
 	for control in _scripts:
 		control.set_script(_scripts[control])
+	for entry in _exports:
+		entry.node.set(entry.path, entry.value)
 	for binding in _signals:
 		var result: Error = binding.control.connect(binding.signal, binding.callback, binding.flags)
 		if result != OK:

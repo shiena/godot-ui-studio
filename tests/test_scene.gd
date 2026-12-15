@@ -38,6 +38,7 @@ func _initialize() -> void:
 		if bad:
 			bad.free()
 
+	verify_exports()
 	verify_connections()
 	verify_nested_scripts(compiler)
 	var imported := load(SOURCE) as PackedScene
@@ -58,6 +59,35 @@ func _initialize() -> void:
 	if failures == 0:
 		print("PASS: DSL, source ranges, diagnostics, preview, import, scene export and signals")
 	quit(1 if failures else 0)
+
+func verify_exports() -> void:
+	var source := """VStack:
+    Label:
+        amount: 42
+        script: "res://tests/meter.gd"
+        changed: {"method":"display","target":"Label"}
+"""
+	var compiler := Compiler.new()
+	var preview := compiler.build(source)
+	check(preview != null, compiler.doc.error)
+	if preview:
+		check(preview.get_child(0).get_script() == null, "Inspect exports without attaching scripts")
+		preview.free()
+	var packed := compiler.pack(source)
+	check(packed != null, compiler.doc.error)
+	if not packed:
+		return
+	var converter := SceneConverter.new()
+	var converted := converter.convert_scene(packed)
+	check(converted != "", converter.error)
+	var copy := compiler.pack(converted)
+	check(copy != null, compiler.doc.error)
+	if copy:
+		var view := copy.instantiate()
+		var meter = view.get_child(0)
+		meter.changed.emit(meter.amount)
+		check(meter.text == "42", "Custom signals and exported properties survive conversion")
+		view.free()
 
 func verify_connections() -> void:
 	var compiler := Compiler.new()
