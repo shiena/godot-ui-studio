@@ -508,6 +508,8 @@ func verify_format(studio: Studio) -> void:
 	check(Studio.Refactor.new(studio.code.text).formatted() == studio.code.text, "Idempotent format")
 	studio.code.undo()
 	check(studio.code.text == source, "Undo format once")
+	var nested := 'VStack:\n    HStack:\n        Text("A")\n# unindented comment\n        Text("B")\n'
+	check(Studio.Refactor.new(nested).formatted() == nested, "Comments never change the parent of following nodes")
 
 func verify_tabs(studio: Studio) -> void:
 	studio._load_text("", "Label:")

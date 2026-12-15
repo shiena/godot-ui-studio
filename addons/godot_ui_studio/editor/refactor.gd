@@ -205,11 +205,17 @@ func formatted() -> String:
 		if blank or (width == 0 and trimmed.begins_with("@") and result):
 			result.append("")
 		blank = false
+		if trimmed.begins_with("#"):
+			var depth := 0
+			for level in levels:
+				if level < width:
+					depth += 1
+			result.append("    ".repeat(depth) + trimmed)
+			continue
 		while levels and levels.back() >= width:
 			levels.pop_back()
 		result.append("    ".repeat(levels.size()) + _spacing(trimmed))
-		if not trimmed.begins_with("#"):
-			levels.append(width)
+		levels.append(width)
 		if width == 0 and trimmed.begins_with("@script"):
 			keep_until = Compiler.Document.script_block(lines, i).last
 	return "\n".join(result) + "\n"
