@@ -96,6 +96,7 @@ func run() -> void:
 	verify_typed_fields(studio)
 	verify_drops(studio)
 	verify_containers(studio)
+	verify_rename(studio)
 	verify_completion(studio)
 	verify_scripts(studio)
 	verify_script_fixes(studio)
@@ -464,3 +465,14 @@ func verify_containers(studio: Studio) -> void:
 	check(studio.code.get_line(1) == "    VStack:", "Switch orientation")
 	studio._command("unwrap")
 	check(studio.code.text == source, "Remove grouping without losing siblings")
+
+func verify_rename(studio: Studio) -> void:
+	var src := '@state:\n    score: 2\nVStack:\n    Text(bind(score)).name("Score") # score\n    Button().pressed({"target":"Score","method":"hide"})\n@preview("Low"):\n    score: 1'
+	studio._load_text("", src)
+	var ref := Studio.Refactor.new(src)
+	var next := ref.rename(Vector2i(6, 1), "points")
+	check(next.count("points") == 3 and "# score" in next, "Rename state, binding and preview only")
+	var renamed := Studio.Refactor.new(next).rename(Vector2i(31, 3), "Value")
+	check(renamed.count('"Value"') == 2, "Rename scoped node and signal target")
+	var script := 'Button.script(MyAction)\n@script("MyAction"):\n    extends Button\n    # MyAction'
+	check(Studio.Refactor.new(script).rename(Vector2i(16, 0), "Tap").count("Tap") == 2, "Rename script references only")

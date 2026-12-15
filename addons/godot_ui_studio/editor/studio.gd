@@ -13,6 +13,10 @@ const SAMPLE := "res://examples/main_menu.gdui"
 const TEMPLATE := "VStack(spacing: 12):\n    Text(\"Hello, Godot\").font_size(24)\n"
 const SIZES := [Vector2i(640, 360), Vector2i(360, 640), Vector2i(1280, 720)]
 
+var rename_dialog := ConfirmationDialog.new()
+var new_name := LineEdit.new()
+var _rename_pos := Vector2i.ZERO
+var _rename_source := ""
 var workspace := ScriptWorkspace.new()
 var _extract_id := ""
 var _external_id := ""
@@ -175,6 +179,11 @@ func _ready() -> void:
 			_jump_error()
 	)
 
+	add_child(rename_dialog)
+	rename_dialog.title = "名前を変更"
+	rename_dialog.add_child(new_name)
+	rename_dialog.register_text_enter(new_name)
+	rename_dialog.confirmed.connect(_rename)
 	add_child(dialog)
 	dialog.access = EditorFileDialog.ACCESS_RESOURCES
 	dialog.file_selected.connect(_file_selected)
@@ -868,6 +877,19 @@ func _drop_resource(file: String, line: int) -> void:
 
 func _command(action: String) -> void:
 	var change := Refactor.new(code.text)
+	if action == "rename":
+		_rename_pos = code._cursor()
+		_rename_source = code.text
+		var hits := change.occurrences(_rename_pos)
+		if not hits:
+			status.text = "状態名、埋め込みスクリプト名、または明示したノード名を選んでください。"
+			return
+		var token := hits[0]
+		new_name.text = change.lines[token.row].substr(token.start, token.end - token.start)
+		rename_dialog.popup_centered(Vector2i(340, 100))
+		new_name.grab_focus()
+		new_name.select_all()
+		return
 	var first := code.get_selection_from_line() if code.has_selection() else code.get_caret_line()
 	var last := code.get_selection_to_line() if code.has_selection() else first
 	if code.has_selection() and code.get_selection_to_column() == 0:
@@ -893,3 +915,11 @@ func _apply_source(result: String, error: String, row: int) -> bool:
 	code._go_to(Vector2i(0, row))
 	_refresh()
 	return true
+
+func _rename() -> void:
+	if _rename_source != code.text:
+		status.text = "ソースが変更されました。もう一度操作してください。"
+		return
+	var change := Refactor.new(code.text)
+	var result := change.rename(_rename_pos, new_name.text)
+	_apply_source(result, change.error, _rename_pos.y)

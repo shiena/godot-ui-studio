@@ -70,3 +70,92 @@ func container(first: int, last: int, action: String) -> String:
 	for i in range(first, end + 1):
 		body.append(step + lines[i] if lines[i] else "")
 	return splice(first, end, body)
+
+func _occurrence(kind: String, id: String, row: int, start: int, length: int) -> Dictionary:
+	return {"kind":kind, "id":id, "row":row, "start":start, "end":start + length}
+
+func symbols() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	if error:
+		return result
+	for block in doc.scripts.values():
+		result.append(_occurrence("script", block.id, block.line, block.start, block.end - block.start))
+	for ref in doc.references:
+		if doc.scripts.has(ref.raw):
+			result.append(_occurrence("script", ref.raw, ref.line, ref.start, ref.raw.length()))
+	var state := {}
+	for section in doc.sections:
+		if section.type == "state":
+			state = section.props
+	for section in doc.sections:
+		if section.type not in ["state", "preview"]:
+			continue
+		for key in section.props:
+			if state.has(key):
+				var prop: Dictionary = section.props[key]
+				var label := lines[prop.line].get_slice(":", 0).strip_edges()
+				result.append(_occurrence("state", key, prop.line, prop.first, label.length()))
+	var targets := RegEx.new()
+	targets.compile('"target"\\s*:\\s*"([^"]+)"')
+	for node in nodes.values():
+		var props: Dictionary = node.props
+		for key in props:
+			var prop: Dictionary = props[key]
+			var raw: String = prop.raw
+			if key == "name" and raw.begins_with('"'):
+				result.append(_occurrence("node", str(node.line), prop.line, prop.start + 1, raw.length() - 2))
+			var key_name := ""
+			if raw.begins_with("bind("):
+				key_name = raw.trim_prefix("bind(").trim_suffix(")").strip_edges()
+			elif (node.type == "If" and key == "test") or (node.type == "ForEach" and key == "items"):
+				key_name = raw
+			if state.has(key_name):
+				var offset := raw.find(key_name, 5 if raw.begins_with("bind(") else 0)
+				result.append(_occurrence("state", key_name, prop.line, prop.start + offset, key_name.length()))
+			if not raw.contains('"method"') or not raw.contains('"target"'):
+				continue
+			for hit in targets.search_all(raw):
+				var root: Dictionary = node
+				while parents[root.line] >= 0 and nodes[parents[root.line]].type not in ["If", "ForEach"]:
+					root = nodes[parents[root.line]]
+				var offset: int = prop.start + hit.get_start(1)
+				for part in hit.get_string(1).split("/"):
+					if part != ".":
+						var found := false
+						for child in root.children:
+							var name = JSON.parse_string(child.props.name.raw) if child.props.has("name") else child.type
+							if name == part:
+								root = child
+								result.append(_occurrence("node", str(child.line), prop.line, offset, part.length()))
+								found = true
+								break
+						if not found:
+							break
+					offset += part.length() + 1
+	return result
+
+func occurrences(pos: Vector2i) -> Array[Dictionary]:
+	var all := symbols()
+	for token in all:
+		if token.row == pos.y and token.start <= pos.x and pos.x <= token.end:
+			return all.filter(func(other): return other.kind == token.kind and other.id == token.id)
+	return []
+
+func rename(pos: Vector2i, value: String) -> String:
+	var hits := occurrences(pos)
+	if not hits:
+		return fail("名前の上にカーソルを置いてください。")
+	var symbol := hits[0]
+	if symbol.kind == "node":
+		if not nodes[int(symbol.id)].props.has("name") or value.is_empty() or value != value.validate_node_name() or '"' in value or "\n" in value:
+			return fail("明示したノード名と有効な新しい名前が必要です。")
+	elif not value.is_valid_identifier() or (symbol.kind == "state" and value.to_snake_case() != value):
+		return fail("有効な識別子を入力してください。状態名は snake_case です。")
+	for entry in symbols():
+		if entry.kind == symbol.kind and entry.id != symbol.id and entry.id == value and entry.kind != "node":
+			return fail("すでに使用されている名前です。")
+	hits.sort_custom(func(a, b): return a.start > b.start)
+	for hit in hits:
+		var line := lines[hit.row]
+		lines[hit.row] = line.left(hit.start) + value + line.substr(hit.end)
+	return "\n".join(lines)

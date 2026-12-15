@@ -81,6 +81,7 @@ func _ready() -> void:
 	edit_menu.index_pressed.connect(func(i): command_requested.emit(edit_menu.get_item_metadata(i)))
 	for type in ["VStack", "HStack", "ZStack", "Padding", "Background"]:
 		add_command(type, type + " で囲む")
+	add_command("rename", "名前を変更　F2")
 	add_command("unwrap", "コンテナを解除")
 	add_command("switch", "縦と横を切り替え")
 	_actions.id_pressed.connect(_menu_command)
@@ -355,7 +356,10 @@ func _back() -> bool:
 func _input(event: InputEvent) -> void:
 	if not has_focus() or not event is InputEventKey or not event.pressed or event.echo:
 		return
-	if event.keycode == KEY_PERIOD and event.is_command_or_control_pressed():
+	if event.keycode == KEY_F2:
+		command_requested.emit("rename")
+		get_viewport().set_input_as_handled()
+	elif event.keycode == KEY_PERIOD and event.is_command_or_control_pressed():
 		var id := _reference(_cursor())
 		if not id:
 			id = _definition(_cursor(), true)
