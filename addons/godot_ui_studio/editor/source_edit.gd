@@ -16,6 +16,10 @@ const SNIPPETS := {
 }
 
 var _literal := {}
+var _swatches: Array[Dictionary] = []
+var _colors := RegEx.create_from_string(r'Color\([^)]*\)|"(?:\\.|[^"\\])*"|#.*')
+var _picker_popup: PopupPanel
+var _picker: ColorPicker
 var _distance := 0.0
 var _number := RegEx.create_from_string(r'"(?:\\.|[^"\\])*"|#.*|(?<![\w.])-?\d+(?:\.\d+)?(?![\w.])')
 var _commands := {}
@@ -78,6 +82,7 @@ func _ready() -> void:
 	add_child(_muted_lines)
 	_muted_lines.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_muted_lines.draw.connect(_draw_unused)
+	_muted_lines.draw.connect(_draw_colors)
 	draw.connect(_muted_lines.queue_redraw)
 	var icon := Image.new()
 	icon.load_svg_from_string('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" width="20" height="20"><path fill="#ffd368" d="M7 14C7 11 4 11 4 7a6 6 0 1 1 12 0c0 4-3 4-3 7Z"/><path stroke="#ffd368" stroke-width="1.6" stroke-linecap="round" d="M7.8 16h4.4M9 18.5h2"/></svg>', EditorInterface.get_editor_scale())
@@ -511,6 +516,8 @@ func _drag_number(dx: float) -> void:
 		_change_literal(String.num(raw.to_float() + delta * 0.01, 6))
 
 func _edit_mouse(event: InputEventMouse) -> bool:
+	if _picker_popup and _picker_popup.visible:
+		return false
 	if _literal:
 		if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
 			_drag_number(event.relative.x)
@@ -521,4 +528,46 @@ func _edit_mouse(event: InputEventMouse) -> bool:
 		return false
 	if get_viewport().gui_get_hovered_control() != self:
 		return false
+	for token in _swatches:
+		if token.rect.has_point(get_local_mouse_position()):
+			_pick_color(token)
+			return true
 	return event.alt_pressed and _start_number(get_line_column_at_pos(get_local_mouse_position(), false))
+
+func _color_tokens(row: int) -> Array[Dictionary]:
+	var tokens: Array[Dictionary] = []
+	if not _document.owners.has(row):
+		return tokens
+	for hit in _colors.search_all(get_line(row)):
+		var raw := hit.get_string()
+		if raw.begins_with('"#') or raw.begins_with("Color("):
+			var value = preload("../language/compiler.gd").new()._value(raw, {"type": TYPE_COLOR})
+			if value is Color:
+				tokens.append({"row": row, "column": hit.get_start(), "end": hit.get_end(), "value": value, "raw": raw})
+	return tokens
+
+func _draw_colors() -> void:
+	_swatches.clear()
+	for row in range(get_first_visible_line(), mini(get_line_count(), get_last_full_visible_line() + 2)):
+		for token in _color_tokens(row):
+			var start := get_rect_at_line_column(row, token.column + 1)
+			var end := get_rect_at_line_column(row, token.end)
+			if start.position.x < get_total_gutter_width() or start.position.y < 0 or end.end.x <= start.position.x:
+				continue
+			var rect := Rect2(start.position.x, start.end.y - 4, end.end.x - start.position.x, 4)
+			_muted_lines.draw_rect(rect, token.value)
+			token.rect = rect.grow(2)
+			_swatches.append(token)
+
+func _pick_color(token: Dictionary) -> void:
+	if not _picker_popup:
+		_picker_popup = PopupPanel.new()
+		_picker = ColorPicker.new()
+		add_child(_picker_popup)
+		_picker_popup.add_child(_picker)
+		_picker_popup.popup_hide.connect(_end_literal)
+		_picker.color_changed.connect(func(color):
+			_change_literal(JSON.stringify("#" + color.to_html(color.a < 1))))
+	_start_literal(token.row, token.column, token.end, token.raw)
+	_picker.color = token.value
+	_picker_popup.popup_centered_clamped()

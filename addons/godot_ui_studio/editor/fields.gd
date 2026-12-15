@@ -65,7 +65,7 @@ static func make(raw: String, prop: Dictionary, commit: Callable) -> Control:
 		return row
 	if type == TYPE_COLOR and (raw.begins_with('"') or raw.begins_with("Color(")):
 		var picker := ColorPickerButton.new()
-		picker.color = Color.from_string(raw.trim_prefix('"').trim_suffix('"'), Color.WHITE)
+		picker.color = preload("../language/compiler.gd").new()._value(raw, {"type": TYPE_COLOR})
 		var initial := picker.color
 		picker.popup_closed.connect(func():
 			if initial != picker.color:

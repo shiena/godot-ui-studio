@@ -114,6 +114,7 @@ func run() -> void:
 	verify_state_extraction(studio)
 	verify_syntax(studio)
 	verify_scrub(studio)
+	verify_swatch(studio)
 	verify_completion(studio)
 	verify_scripts(studio)
 	verify_script_fixes(studio)
@@ -649,3 +650,15 @@ func verify_scrub(studio: Studio) -> void:
 	check("font_size(19)" in edit.text, "Scrub using cumulative movement")
 	edit.undo()
 	check("font_size(16)" in edit.text, "Undo a complete numeric drag")
+
+func verify_swatch(studio: Studio) -> void:
+	var src := 'ColorRect.color(Color(1, 0, 0, 1)) # "#112233"'
+	studio._load_text("", src)
+	var tokens := studio.code._color_tokens(0)
+	check(tokens.size() == 1 and tokens[0].value == Color.RED, "Ignore commented swatches")
+	studio.code._pick_color(tokens[0])
+	studio.code._picker.color_changed.emit(Color.BLUE)
+	studio.code._picker_popup.hide()
+	check('"#0000ff"' in studio.code.text, "Pick a source color")
+	studio.code.undo()
+	check(studio.code.text == src, "Undo the color change")
