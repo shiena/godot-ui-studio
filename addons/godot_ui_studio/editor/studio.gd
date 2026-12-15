@@ -111,6 +111,7 @@ func _ready() -> void:
 	var rest := HSplitContainer.new()
 	rest.size_flags_horizontal = SIZE_EXPAND_FILL
 	split.add_child(rest)
+	references.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	add_child(references)
 	references.index_pressed.connect(func(i):
 		code._history.append(code._cursor())
@@ -152,6 +153,7 @@ func _ready() -> void:
 	canvas.add_child(options)
 	options.add_child(sizes)
 	_button(options, "全体", preview.fit)
+	datasets.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	datasets.size_flags_horizontal = SIZE_EXPAND_FILL
 	datasets.fit_to_longest_item = false
 	datasets.clip_text = true
@@ -879,6 +881,7 @@ func _fields(line: int) -> void:
 		var heading := HBoxContainer.new()
 		inspector.add_child(heading)
 		var label := Label.new()
+		label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 		label.text = key
 		label.add_theme_color_override("font_color", get_theme_color("accent_color", "Editor"))
 		label.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -943,6 +946,7 @@ func _patch_property(line: int, key: String, value: String) -> void:
 	_select(line, false)
 
 func _replace(from_row: int, from_col: int, to_row: int, to_col: int, replacement: String) -> void:
+	code.remove_secondary_carets()
 	code.begin_complex_operation()
 	code.select(from_row, from_col, to_row, to_col)
 	code.insert_text_at_caret(replacement)
@@ -1071,6 +1075,7 @@ func _command(action: String) -> void:
 		if not hits:
 			status.text = "名前にカーソルを合わせてください。"
 			return
+		hits.sort_custom(func(a, b): return a.start < b.start if a.row == b.row else a.row < b.row)
 		for hit in hits:
 			references.add_item("%d　%s" % [hit.row + 1, change.lines[hit.row].strip_edges().left(75)])
 			references.set_item_metadata(references.item_count - 1, Vector2i(hit.start, hit.row))
@@ -1207,10 +1212,12 @@ func _compare(by_data: bool) -> void:
 		cell.size_flags_horizontal = SIZE_EXPAND_FILL
 		grid.add_child(cell)
 		var label := Label.new()
+		label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 		label.text = (labels[i] if i else "既定") if by_data else "%d × %d" % [SIZES[i].x, SIZES[i].y]
 		cell.add_child(label)
 		var view := Preview.new()
 		cell.add_child(view)
+		view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		view.custom_minimum_size = Vector2(280, 210)
 		view.viewport.size = preview.viewport.size if by_data else SIZES[i]
 		_style_preview(root)
@@ -1227,6 +1234,7 @@ func _breadcrumbs(item: TreeItem) -> void:
 		var node: Dictionary = _nodes[line]
 		var title_text: String = node.props.name.raw.trim_prefix('"').trim_suffix('"') if node.props.has("name") else node.type
 		var link := _button(crumbs, title_text + ("  ›" if crumbs.get_child_count() else ""), _select.bind(line, true))
+		link.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 		link.flat = true
 		crumbs.move_child(link, 0)
 		item = item.get_parent()

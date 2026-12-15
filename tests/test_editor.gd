@@ -532,15 +532,16 @@ func verify_compare(studio: Studio) -> void:
 	studio._load_text("", FileAccess.get_file_as_string("res://examples/inventory.gdui"))
 	studio._compare(true)
 	check(studio.grid.get_child_count() == 4 and studio.grid.get_child(1).get_child(0).text == "Empty", "Compare all mock datasets")
+	check(studio.grid.get_child(1).get_child(0).auto_translate_mode == Node.AUTO_TRANSLATE_MODE_DISABLED, "Keep dataset names verbatim")
 	studio._compare(false)
 	check(studio.grid.get_child(1).get_child(1).viewport.size == Vector2i(360, 640), "Compare portrait and landscape")
 	studio._close_comparison()
 
 func verify_references(studio: Studio) -> void:
-	studio._load_text("", '@state:\n    hp: 2\nText(bind(hp))\n')
+	studio._load_text("", '@state:\n    hp: 2\nText(bind(hp))\n@preview("Empty"):\n    hp: 0\n')
 	studio.code._go_to(Vector2i(5, 1))
 	studio._command("references")
-	check(studio.references.item_count == 2, "List state declaration and binding")
+	check(studio.references.item_count == 3, "List state declaration and binding")
 	studio.references.hide()
 	studio.references.index_pressed.emit(1)
 	check(studio.code.get_caret_line() == 2 and studio.code._back(), "Navigate reference and return")
