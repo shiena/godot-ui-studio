@@ -55,7 +55,69 @@ Property names and value types follow the target control. Enclose strings in dou
 
 Use `script: "res://…"` or `.script("res://…")` on any control. The script must extend the control's class or one of its base classes. You can leave the root unscripted. UI Studio checks each script path and base class but leaves scripts off the preview controls.
 
-In the counter example, [the button script](examples/count_button.gd) changes its own text in `_pressed()`. Signal bindings in the source still target the root. For example, `.pressed(count_up)` calls `count_up()` in [the root script](examples/main_menu.gd). Give each handler the arguments its Godot signal emits.
+The [button script](examples/count_button.gd) changes its own text in `_pressed()`. The shorthand `.pressed(count_up)` calls `count_up()` on the [root](examples/main_menu.gd). You can also declare a registered GDScript class directly, for example `HealthBar` if your project defines `class_name HealthBar` on a Control. Set exported properties and connect custom signals by name.
+
+### Connect signals
+
+Use a JSON object to target a node by its path from the scene root. Use an array for multiple handlers. This button changes one label and hides the other once.
+
+```text
+VStack:
+    Text("Ready").name("Status")
+    Text("Details").name("Details")
+    Button("Finish"):
+        pressed: [{"target":"Status","method":"set_text","bind":["Done"]},{"target":"Details","method":"hide","flags":4}]
+```
+
+`target` defaults to `.`. The integer `unbind` drops trailing signal arguments. The array `bind` appends arguments. `flags` accepts Godot connection flags, including `4` for one-shot connections. All connections persist in the packed scene. Each signal can target a given method on a given node once.
+
+### Reuse a scene or resource
+
+```text
+@resource("card", type: "StyleBoxFlat"):
+    bg_color: "#243349"
+    corner_radius_top_left: 8
+
+PanelContainer:
+    theme_override_styles/panel: resource("card")
+    groups: ["menus"]
+    Scene("res://examples/panel.tscn").name("Audio")
+```
+
+Use `Scene("res://…")` for a child scene and `Placeholder("res://…")` to defer loading at runtime. Both accept `.tscn` and imported `.gdui` files. Define embedded resources before referencing them. Reusing an ID shares one resource. A Control root can have nonvisual children such as `Timer`. You can apply `full_rect: true` to child controls. A parent Container still manages the layout of its children.
+
+## Preview dynamic UI
+
+Open [inventory.gdui](examples/inventory.gdui). Choose **Full inventory** above the preview, click **操作** (Interact), move the HP slider and toggle **Show items**. Click **停止** (Stop) to restore the selected dataset. In edit mode, click any row to select its template in the source.
+
+```text
+@state:
+    expanded: true
+    items: [{"name": "Potion", "count": 3}]
+
+VStack:
+    CheckButton("Show items"):
+        button_pressed: bind(expanded)
+    If(expanded):
+        VStack:
+            ForEach(items, item):
+                HStack:
+                    Text(item.name)
+                    Spacer()
+                    Text(item.count)
+
+@preview("Empty"):
+    items: []
+
+@preview("Full inventory"):
+    items: mock("res://examples/items.json")
+```
+
+- Use snake_case names and JSON values in `@state`. Each instance gets a separate copy. A named `@preview` overrides selected values with inline data or a [project JSON file](examples/items.json). The compiler omits preview overrides from the packed scene.
+- `bind(key)` reads a state field. Changes to a Range value, a toggle button, LineEdit text or an OptionButton selection also update that field. Preview interactions and game state changes never write back to the source.
+- `If` expects a boolean and `ForEach` expects an array. Give each block one Control template. Wrap multiple children in a container. A row can read fields like `item.name`. Rows are reused by position. Signal paths inside a template start at its root.
+- At runtime, use `$UIState.get_value("items")`, `$UIState.set_value("items", [])` or `$UIState.reset()`. The controller emits `changed(key, value)`. Scenes with state depend on [runtime/state.gd](addons/godot_ui_studio/runtime/state.gd). Keep this file at its project path when moving a dynamic scene.
+- Operation mode runs built-in controls and bindings. Run the game to test your own scripts and signal handlers.
 
 ## Edit in UI Studio
 
@@ -79,9 +141,9 @@ The exported scene includes signal connections and references to external resour
 1. In **UI Studio**, click **開く** (Open) and choose a `.tscn` file in your project. Try the [example panel](examples/panel.tscn).
 2. Confirm the destination `.gdui` filename and click **Save**. UI Studio opens the generated source.
 
-You can also right-click a `.tscn` file in the FileSystem dock and select **.gdui に変換** (Convert to .gdui). The converter handles scenes made of built-in Godot controls. It preserves node names and hierarchy, anchors and offsets, supported properties, external scripts and other resource references at any depth, and ordinary signal connections to the root.
+You can also right-click a `.tscn` file in the FileSystem dock and select **.gdui に変換** (Convert to .gdui). Conversion reads the original scene and writes a separate source file. The root must be a Control. Supported data includes groups, scene references, placeholders, compatible exported properties, shared built-in resources and persistent signal connections. Additional property types include rectangles, numeric vectors, transforms, JSON-compatible arrays and dictionaries, and packed numeric and string arrays.
 
-Conversion stops and displays a reason if the scene uses an unsupported feature. Examples include inherited scenes, child scene instances, groups, embedded resources, connections to child nodes, and bound signal arguments. To convert a scene with a built-in theme or `StyleBox`, save that resource as an external `.tres` file in Godot first.
+If the converter detects an unsupported feature or a changed property value, it reports the node path and reason. Inherited scenes, non-root owners, scripted or cyclic embedded resources, and some instance overrides cannot be imported. Save complex resources in external files. Keep the original `.gdui` for dynamic UI. The converter rejects generated state controllers and templates because the exported scene omits preview definitions.
 
 ## Design and references
 
@@ -93,7 +155,7 @@ UI Studio uses native Godot controls in a dedicated editor. The parser records t
 | SwiftGodotBuilder (MIT) | Its Swift result builder collects elements and applies them to Godot nodes. UI Studio separates parsing from node creation and uses native controls for layout. [Rich text builder](https://github.com/johnsusek/SwiftGodotBuilder/blob/b882575c0eed60f973097487a78d137c32c82914/Sources/SwiftGodotBuilder/Components/UI/RichTextLabel.swift) |
 | GodArkup | The Asset Library entry describes its preview and scene generation features. [Godot Asset Library](https://godotengine.org/asset-library/asset/4143) |
 
-The development workspace keeps the two MIT reference checkouts in the Git-ignored `.references` directory. The add-on is an independent GDScript implementation. The `.gdui` language supports static control declarations and signal connections. Use a Godot script for state updates. Conditional declarations and list generation are potential future additions.
+The development workspace keeps the two MIT reference checkouts in the Git-ignored `.references` directory. The add-on is an independent GDScript implementation. Static scenes use native Godot nodes. Only sources that declare state need the state controller.
 
 ## Run the tests
 

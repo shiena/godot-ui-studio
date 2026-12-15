@@ -53,9 +53,71 @@ Label:
 
 ### スクリプトをアタッチする
 
-どの階層のControlにも`script: "res://…"`または`.script("res://…")`でスクリプトを指定できます。対象のクラスか、その基底クラスを継承したスクリプトを使います。ルートのスクリプトは省略できます。UI Studioはパスと継承元を検証し、プレビューではどのノードにもスクリプトをアタッチしません。
+どの階層のControlにも`script: "res://…"`または`.script("res://…")`でスクリプトを指定できます。対象のクラスか、その基底クラスを継承したスクリプトを使います。ルートのスクリプトは省略できます。UI Studioはパスと継承元を検証し、プレビューではゲーム用スクリプトをアタッチしません。
 
-カウンターの例では、[ボタンのスクリプト](examples/count_button.gd)が`_pressed()`で自身の表示を変更します。`.gdui`に記述したシグナルの接続先は引き続きルートです。例えば、`.pressed(count_up)`は[ルートのスクリプト](examples/main_menu.gd)の`count_up()`を呼び出します。ハンドラーの引数はシグナルの引数に合わせます。
+[ボタンのスクリプト](examples/count_button.gd)は`_pressed()`で自身の表示を変更します。`.pressed(count_up)`と書くと[ルート](examples/main_menu.gd)の`count_up()`を呼びます。`class_name HealthBar`で登録したControlは`HealthBar`と直接記述できます。`@export`変数とカスタムシグナルも名前で指定できます。
+
+### シグナルを接続する
+
+接続先はシーンルートからの相対パスで指定します。複数のハンドラーを指定するにはJSON配列を使います。次のボタンはラベルの表示を変更し、最初のクリックで別のラベルを非表示にします。
+
+```text
+VStack:
+    Text("Ready").name("Status")
+    Text("Details").name("Details")
+    Button("Finish"):
+        pressed: [{"target":"Status","method":"set_text","bind":["Done"]},{"target":"Details","method":"hide","flags":4}]
+```
+
+`target`の既定値はルートを表す`.`です。`unbind`でシグナル引数の末尾から除く個数を、`bind`で追加する引数を配列で指定します。`flags`はGodotの接続フラグです。`4`を指定すると初回だけ実行します。すべての接続をシーンに保存します。同一シグナルから同じノードの同じメソッドに接続できるのは1回です。
+
+### シーンとリソースを再利用する
+
+```text
+@resource("card", type: "StyleBoxFlat"):
+    bg_color: "#243349"
+    corner_radius_top_left: 8
+
+PanelContainer:
+    theme_override_styles/panel: resource("card")
+    groups: ["menus"]
+    Scene("res://examples/panel.tscn").name("Audio")
+```
+
+子シーンの参照には`Scene("res://…")`、実行時に読み込みを遅らせるには`Placeholder("res://…")`を使います。どちらも`.tscn`とインポート済みの`.gdui`を指定できます。組み込みリソースは参照する前に定義します。同じIDを指定するとリソースを共有できます。ルートにはControlを使い、子には`Timer`なども置けます。子のControlにも`full_rect: true`を指定できます。親がContainerの場合、子の配置は親が管理します。
+
+## 動的UIをプレビューする
+
+[inventory.gdui](examples/inventory.gdui)を開き、プレビュー上部で［Full inventory］を選びます。［操作］を押し、HPスライダーと［Show items］を操作します。［停止］で選択中のデータセットの初期状態に戻ります。編集時に一覧の行をクリックすると、生成元のテンプレートをソース内で選択できます。
+
+```text
+@state:
+    expanded: true
+    items: [{"name": "Potion", "count": 3}]
+
+VStack:
+    CheckButton("Show items"):
+        button_pressed: bind(expanded)
+    If(expanded):
+        VStack:
+            ForEach(items, item):
+                HStack:
+                    Text(item.name)
+                    Spacer()
+                    Text(item.count)
+
+@preview("Empty"):
+    items: []
+
+@preview("Full inventory"):
+    items: mock("res://examples/items.json")
+```
+
+- `@state`にはスネークケースの名前とJSON形式の初期値を指定します。シーンのインスタンスごとに状態を保持します。`@preview`ではインラインデータや[プロジェクト内のJSON](examples/items.json)で値を上書きできます。書き出したシーンにプレビュー用の値は含まれません。
+- `bind(key)`で状態を参照します。Rangeの値、トグルボタン、LineEditのテキスト、OptionButtonの選択は、操作すると状態にも反映されます。プレビューやゲームでの操作結果はソースに書き戻しません。
+- `If`には真偽値、`ForEach`には配列を指定します。各ブロックの直下にはControlを1つ置きます。複数の要素はコンテナでまとめます。行の中では`item.name`のように値を参照できます。行は位置ごとに再利用します。テンプレート内のシグナル接続先はテンプレートのルートから指定します。
+- ゲームでは`$UIState.get_value("items")`で取得し、`$UIState.set_value("items", [])`で変更、`$UIState.reset()`で初期化します。変更時に`changed(key, value)`が発生します。状態を使うシーンを移す場合は[runtime/state.gd](addons/godot_ui_studio/runtime/state.gd)も同じパスにコピーします。
+- 操作モードでは組み込みControlとバインディングを試せます。ゲーム固有のスクリプトやシグナルハンドラーはゲームを実行して確認します。
 
 ## エディタで操作する
 
@@ -79,9 +141,9 @@ Label:
 1. ［UI Studio］の［開く］でプロジェクト内の`.tscn`を選びます。[panel.tscn](examples/panel.tscn)で試せます。
 2. 変換先の`.gdui`ファイル名を確認して［保存］をクリックします。生成したソースがUI Studioで開きます。
 
-ファイルシステムドックで`.tscn`を右クリックし、［.gdui に変換］を選ぶこともできます。組み込みControlで構成したシーンが対象です。ノード名と階層、アンカーと余白、対応するプロパティ、各階層の外部スクリプトやリソースへの参照、ルートへの通常のシグナル接続を引き継ぎます。
+ファイルシステムドックで`.tscn`を右クリックし、［.gdui に変換］を選ぶこともできます。元のシーンを変更せず、別のソースファイルに変換します。ルートにはControlが必要です。グループ、子シーン参照、プレースホルダー、対応するエクスポート変数、共有する組み込みリソース、永続的なシグナル接続を引き継ぎます。プロパティには矩形、数値ベクトル、座標変換、JSONで表せる配列や辞書、数値や文字列のPacked配列も使えます。
 
-継承シーン、子シーンのインスタンス、グループ、組み込みリソース、子ノードを接続先とするシグナル、引数をバインドした接続などがある場合、変換は停止し、画面下部に理由が表示されます。組み込みテーマやStyleBoxは、Godotで外部の`.tres`として保存すると参照できます。
+未対応の要素やプロパティ値の変化を検出すると、対象ノードのパスと理由を示して変換を停止します。継承シーン、ルート以外の所有者、スクリプト付きまたは循環参照のある組み込みリソース、一部のインスタンス上書きには対応していません。複雑なリソースは外部ファイルに保存してください。動的UIを書き出すとプレビュー定義が除かれるため、生成した状態管理ノードやテンプレートの逆変換は停止します。編集には元の`.gdui`を使います。
 
 ## 設計と参考実装
 
@@ -93,7 +155,7 @@ Label:
 | SwiftGodotBuilder（MIT） | Swiftの結果ビルダーで要素を集め、Godotのノードへ適用しています。UI Studioも宣言の解析とノード生成を分け、標準Controlにレイアウトを委ねます。[調査したソース](https://github.com/johnsusek/SwiftGodotBuilder/blob/b882575c0eed60f973097487a78d137c32c82914/Sources/SwiftGodotBuilder/Components/UI/RichTextLabel.swift) |
 | GodArkup | 公開リポジトリを取得できなかったため、Asset Libraryに記載されたプレビューとシーン生成の仕様を確認しました。[Godot Asset Library](https://godotengine.org/asset-library/asset/4143) |
 
-クローンしたMITの2件は`.references`にあります。アドオン本体はGDScriptで独自に実装しました。組み込みControlの静的な宣言とシグナル接続を扱います。状態の更新は通常のGodotスクリプトに記述します。DSL内の条件分岐とリスト生成は今後の実装候補です。
+クローンしたMITの2件は`.references`にあります。アドオン本体はGDScriptで独自に実装しました。静的なシーンにはGodot標準のノードを使います。状態管理ノードは状態を宣言した場合のみ追加します。
 
 ## テストを実行する
 

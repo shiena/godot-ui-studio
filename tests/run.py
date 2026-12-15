@@ -1,5 +1,6 @@
 """Run the importer and editor integration tests in an isolated Godot project."""
 
+import re
 import shutil
 import subprocess
 import sys
@@ -37,6 +38,15 @@ def main(engine):
             '"res://addons/godot_ui_studio/plugin.cfg", "res://addons/studio_tests/plugin.cfg"',
         )
         (project / "project.godot").write_text(settings, encoding="utf-8")
+        def snippets(name):
+            content = (ROOT / name).read_text(encoding="utf-8")
+            return re.findall(r"```text\n(.*?)```", content, re.DOTALL)
+
+        examples = snippets("README.md")
+        if not examples or examples != snippets("README.ja.md"):
+            raise SystemExit("README examples must match in English and Japanese")
+        for index, source in enumerate(examples):
+            (project / f"examples/readme_{index}.gdui").write_text(source, encoding="utf-8")
         (project / "examples/a_screen.gdui").write_text(
             'VStack:\n    Scene("res://examples/inventory.gdui")\n    StudioTestMeter(amount: 33)\n',
             encoding="utf-8",
