@@ -165,16 +165,28 @@ func verify_conversion() -> void:
 			panel.free()
 	check(converter.convert_file("res://examples/demo.tscn") == "" and converter.error.contains("Node"), "Report unsupported nodes")
 	var scene := PackedScene.new()
-	var group := Control.new()
+	var group := Panel.new()
 	group.name = "Root"
 	var panel := Panel.new()
 	panel.name = "Card"
 	group.add_child(panel)
 	panel.owner = group
-	panel.add_theme_stylebox_override("panel", StyleBoxFlat.new())
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color.RED
+	panel.add_theme_stylebox_override("panel", style)
+	group.add_theme_stylebox_override("panel", style)
 	scene.pack(group)
-	check(converter.convert_scene(scene) == "" and converter.error.contains("Card") and converter.error.contains("theme_override_styles/panel"), "Identify unsupported embedded resources")
+	var resource_source := converter.convert_scene(scene)
+	check(resource_source.contains("@resource("), converter.error)
+	var resource_scene := Compiler.new().pack(resource_source)
+	check(resource_scene != null, "Repack embedded styles")
+	if resource_scene:
+		var view := resource_scene.instantiate()
+		var shared: StyleBox = view.get_theme_stylebox("panel")
+		check(shared == view.get_node("Card").get_theme_stylebox("panel") and shared.bg_color == Color.RED, "Preserve shared embedded resources")
+		view.free()
 	panel.remove_theme_stylebox_override("panel")
+	group.remove_theme_stylebox_override("panel")
 	panel.add_to_group("cards", true)
 	scene.pack(group)
 	var grouped := converter.convert_scene(scene)

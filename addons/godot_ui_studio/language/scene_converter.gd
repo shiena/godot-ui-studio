@@ -4,6 +4,9 @@ extends RefCounted
 const Compiler = preload("compiler.gd")
 
 var error := ""
+var _resources := {}
+var _definitions: Array[Dictionary] = []
+var _visiting := {}
 
 func convert_file(path: String) -> String:
 	error = ""
@@ -15,6 +18,9 @@ func convert_file(path: String) -> String:
 
 func convert_scene(scene: PackedScene) -> String:
 	error = ""
+	_resources.clear()
+	_definitions.clear()
+	_visiting.clear()
 	var state := scene.get_state()
 	if state.get_node_count() == 0 or state.get_base_scene_state():
 		error = "空のシーンと継承シーンは変換できません。"
@@ -38,9 +44,9 @@ func convert_scene(scene: PackedScene) -> String:
 		for p in state.get_node_property_count(index):
 			var key := str(state.get_node_property_name(index, p))
 			var value = state.get_node_property_value(index, p)
-			if value is Resource and value.is_built_in():
-				return _fail(path, "「%s」の組み込みリソースを外部ファイルに保存してください。" % key)
-			var literal := _literal(value)
+			var literal := _literal(value, path, key)
+			if error != "":
+				return ""
 			if literal == "":
 				return _fail(path, "プロパティ「%s」の値（%s）には対応していません。" % [key, type_string(typeof(value))])
 			props[key] = literal
@@ -82,6 +88,12 @@ func convert_scene(scene: PackedScene) -> String:
 
 	var lines := PackedStringArray()
 	var paths := PackedStringArray()
+	for definition in _definitions:
+		lines.append('@resource("%s", type: "%s"):' % [definition.id, definition.type])
+		paths.append(definition.path)
+		for key in definition.props:
+			lines.append("    " + key + ": " + definition.props[key])
+			paths.append(definition.path)
 	_emit(nodes["."], "", lines, paths)
 	var source := "\n".join(lines) + "\n"
 	var compiler := Compiler.new()
@@ -101,7 +113,7 @@ func _emit(node: Dictionary, indent: String, lines: PackedStringArray, paths: Pa
 	for child in node.children:
 		_emit(child, inner, lines, paths)
 
-func _literal(value: Variant) -> String:
+func _literal(value: Variant, path: String, property: String) -> String:
 	match typeof(value):
 		TYPE_STRING, TYPE_STRING_NAME, TYPE_NODE_PATH:
 			return JSON.stringify(str(value))
@@ -112,9 +124,37 @@ func _literal(value: Variant) -> String:
 		TYPE_PACKED_STRING_ARRAY, TYPE_PACKED_FLOAT32_ARRAY, TYPE_PACKED_FLOAT64_ARRAY, TYPE_PACKED_BYTE_ARRAY, TYPE_PACKED_INT32_ARRAY, TYPE_PACKED_INT64_ARRAY:
 			return Compiler.encode_data(Array(value))
 		TYPE_OBJECT:
+			if value is Resource and value.is_built_in():
+				return _embedded(value, path, property)
 			if value is Resource and value.resource_path.begins_with("res://") and not value.is_built_in():
 				return JSON.stringify(value.resource_path)
 	return ""
+
+func _embedded(resource: Resource, path: String, property: String) -> String:
+	if _resources.has(resource):
+		return _resources[resource]
+	if resource is Script or resource is PackedScene or resource.get_script() or _visiting.has(resource):
+		return _fail(path, "「%s」の組み込みリソースを外部ファイルに保存してください。" % property)
+	_visiting[resource] = true
+	var props := {}
+	for info in resource.get_property_list():
+		if not info.usage & PROPERTY_USAGE_STORAGE or info.name == &"script":
+			continue
+		var key := str(info.name)
+		var value = resource.get(key)
+		if value == null or is_same(value, ClassDB.class_get_property_default_value(resource.get_class(), key)):
+			continue
+		var literal := _literal(value, path, property + "." + key)
+		if error != "":
+			return ""
+		if literal == "":
+			return _fail(path, "リソース「%s.%s」の値を保存できません。" % [property, key])
+		props[key] = literal
+	_visiting.erase(resource)
+	var id := "resource_%d" % (_resources.size() + 1)
+	_definitions.append({"id": id, "type": resource.get_class(), "path": path, "props": props})
+	_resources[resource] = 'resource("%s")' % id
+	return _resources[resource]
 
 func _path_key(path: NodePath) -> String:
 	return str(path).trim_prefix("./")

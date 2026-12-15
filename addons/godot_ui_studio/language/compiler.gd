@@ -8,6 +8,7 @@ const ALIASES := {"VStack": "VBoxContainer", "HStack": "HBoxContainer", "ZStack"
 
 var doc := Document.new()
 var controls := {}
+var _resources := {}
 var _exports: Array[Dictionary] = []
 var _signals: Array[Dictionary] = []
 var _scripts: Dictionary[Node, Script] = {}
@@ -17,9 +18,14 @@ func build(source: String, preview := true) -> Control:
 	controls.clear()
 	_signals.clear()
 	_exports.clear()
+	_resources.clear()
 	doc.parse(source)
 	if not doc.error.is_empty():
 		return null
+	for section in doc.sections:
+		_create_resource(section)
+		if not doc.error.is_empty():
+			return null
 	var root := _build_node(doc.root, null, null) as Control
 	if doc.error.is_empty():
 		_wire(root, preview)
@@ -193,6 +199,30 @@ func _apply(control: Node, root: Control, key: String, span: Dictionary, propert
 	else:
 		control.set(path, value)
 
+func _create_resource(section: Dictionary) -> void:
+	var id = _string_value(section.args.get("text", {}).get("raw", ""))
+	var type = _string_value(section.args.get("type", {}).get("raw", ""))
+	if section.args.size() != 2 or not id is String or not id.is_valid_identifier() or _resources.has(id):
+		_error(section.line, "Expected a unique resource identifier and type.")
+		return
+	if not type is String or not ClassDB.is_parent_class(type, "Resource") or ClassDB.is_parent_class(type, "Script") or ClassDB.is_parent_class(type, "PackedScene") or ClassDB.class_get_api_type(type) != ClassDB.API_CORE or not ClassDB.can_instantiate(type):
+		_error(section.line, "Unsupported resource type '%s'." % type)
+		return
+	var resource: Resource = ClassDB.instantiate(type)
+	for key in section.props:
+		var span: Dictionary = section.props[key]
+		var info := {}
+		for candidate in resource.get_property_list():
+			if candidate.name == key and candidate.usage & PROPERTY_USAGE_STORAGE:
+				info = candidate
+				break
+		var value = _value(span.raw, info) if info and key != "script" else null
+		if value == null:
+			_error(span.line, "Unsupported value for %s.%s." % [type, key])
+			return
+		resource.set(key, value)
+	_resources[id] = resource
+
 func _string_value(raw: String) -> Variant:
 	if not raw.begins_with("\""):
 		return null
@@ -269,6 +299,14 @@ func _value(raw: String, info: Dictionary) -> Variant:
 			if typeof(color) == TYPE_STRING and Color.html_is_valid(color):
 				return Color.html(color)
 		TYPE_OBJECT:
+			if raw.begins_with("resource(") and raw.ends_with(")"):
+				var id = _string_value(raw.trim_prefix("resource(").trim_suffix(")"))
+				var embedded: Resource = _resources.get(id)
+				if embedded:
+					for expected in str(info.hint_string).split(","):
+						if embedded.is_class(expected.strip_edges()):
+							return embedded
+				return null
 			var path = _string_value(raw)
 			if typeof(path) == TYPE_STRING and path.begins_with("res://") and ResourceLoader.exists(path):
 				var resource := load(path)

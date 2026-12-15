@@ -3,6 +3,7 @@ extends RefCounted
 
 # Columns are offsets in the original line, with an exclusive end.
 var root: Dictionary = {}
+var sections: Array[Dictionary] = []
 var owners: Dictionary = {}
 var error := ""
 var error_line := 0
@@ -13,6 +14,7 @@ var _pos := 0
 
 func parse(source: String) -> void:
 	root = {}
+	sections.clear()
 	owners.clear()
 	error = ""
 	var stack: Array[Dictionary] = []
@@ -29,7 +31,7 @@ func parse(source: String) -> void:
 			stack.pop_back()
 		var parent: Dictionary = {} if stack.is_empty() else stack.back()
 		if parent.is_empty():
-			if not prefix.is_empty() or not root.is_empty():
+			if not prefix.is_empty() or (not root.is_empty() and _peek() != "@"):
 				_fail("Expected one unindented root control.")
 		elif not prefix.begins_with(parent.indent) or (parent.body_indent != "" and prefix != parent.body_indent):
 			_fail("Inconsistent indentation in this block.")
@@ -37,7 +39,18 @@ func parse(source: String) -> void:
 			parent.body_indent = prefix
 		if not error.is_empty():
 			return
-		if _peek() == ".":
+		if _peek() == "@" and parent.is_empty():
+			_pos += 1
+			var section := {"type": _identifier(), "line": index, "indent": "", "body_indent": "", "props": {}, "block": false}
+			_header(section)
+			if section.type != "resource" or not section.block:
+				_fail("Expected a top-level @resource block.")
+				return
+			section.args = section.props
+			section.props = {}
+			sections.append(section)
+			stack.append(section)
+		elif _peek() == ".":
 			if parent.is_empty():
 				_fail("A modifier needs a control.")
 			else:
@@ -61,7 +74,7 @@ func parse(source: String) -> void:
 					"line": index, "props": {}, "children": []}
 				if parent.is_empty():
 					root = node
-				elif parent.block:
+				elif parent.block and parent.has("children"):
 					parent.children.append(node)
 				else:
 					_fail("Add ':' to the parent before adding children.")
