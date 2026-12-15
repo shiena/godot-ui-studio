@@ -110,6 +110,7 @@ func run() -> void:
 	verify_png(studio)
 	verify_duplicate(studio)
 	verify_component(studio)
+	verify_embed_file(studio)
 	verify_completion(studio)
 	verify_scripts(studio)
 	verify_script_fixes(studio)
@@ -607,3 +608,12 @@ func verify_component(studio: Studio) -> void:
 	check(part.begins_with("Button.script(Tap).full_rect(false)") and "@script" in part, "Extract an independent component with its script")
 	ref = Studio.Refactor.new('@state:\n    hp: 1\nVStack:\n    Text(bind(hp))')
 	check(not ref.component(3) and ref.error, "Prevent extraction of a dependent component")
+
+func verify_embed_file(studio: Studio) -> void:
+	var src := 'VStack:\n    Button.script("res://examples/count_button.gd")\n    Button.script("res://examples/count_button.gd")'
+	studio._load_text("", src)
+	studio.code._menu_ref = '"res://examples/count_button.gd"'
+	studio.code._menu_command(studio.code.EMBED_SCRIPT)
+	check(studio.code.text.count("@script") == 1 and studio.code.text.count("script(ButtonScript)") == 2 and "func _pressed" in studio.code.text, "Embed shared external scripts once")
+	studio.code.undo()
+	check(studio.code.text == src, "Restore shared paths on undo")

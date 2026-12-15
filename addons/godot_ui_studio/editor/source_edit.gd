@@ -37,6 +37,7 @@ const SCRIPT_MENU := 7000
 const EDIT_SCRIPT := 7001
 const EXTRACT_SCRIPT := 7002
 const GO_TO_SCRIPT := 7003
+const EMBED_SCRIPT := 7005
 const GO_BACK := 7004
 var _document := Document.new()
 var _marked: Array[int] = []
@@ -419,6 +420,8 @@ func _prepare_menu() -> void:
 		_actions.add_item("外部スクリプトに保存…", EXTRACT_SCRIPT)
 	elif _menu_ref.begins_with('"'):
 		_actions.add_item("スクリプトを開く", EDIT_SCRIPT)
+		if _menu_ref.ends_with('.gd"'):
+			_actions.add_item("埋め込みに変換", EMBED_SCRIPT)
 	_add_fixes(_actions, _menu_ref)
 	if _history:
 		_actions.add_item("前の位置に戻る", GO_BACK)
@@ -426,6 +429,9 @@ func _prepare_menu() -> void:
 		menu.add_submenu_item("スクリプト", _actions.name, SCRIPT_MENU)
 
 func _menu_command(id: int) -> void:
+	if id == EMBED_SCRIPT:
+		command_requested.emit("embed")
+		return
 	match id:
 		CREATE_EMBEDDED, CREATE_EXTERNAL, REMOVE_UNUSED:
 			fix_requested.emit(id, _menu_ref)

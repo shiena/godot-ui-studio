@@ -1076,6 +1076,9 @@ func _command(action: String) -> void:
 			references.set_item_metadata(references.item_count - 1, Vector2i(hit.start, hit.row))
 		references.popup_centered_clamped()
 		return
+	if action == "embed":
+		_embed_external(change, code._menu_ref)
+		return
 	if action == "format":
 		var formatted := change.formatted()
 		_apply_source(formatted, change.error, code.get_caret_line())
@@ -1308,3 +1311,25 @@ func _extract_component(file: String) -> void:
 				return
 			break
 	status.text = "ファイルを作成しましたが、参照は置換できませんでした　" + file
+
+func _embed_external(change: Refactor, raw: String) -> void:
+	var file = JSON.parse_string(raw)
+	if change.error or not file is String or not file.begins_with("res://") or not file.ends_with(".gd") or not FileAccess.file_exists(file):
+		status.text = "プロジェクト内の .gd ファイルを選択してください。"
+		return
+	var body := FileAccess.get_file_as_string(file)
+	var named := RegEx.new()
+	named.compile("(?m)^\\s*class_name\\b")
+	if named.search(body):
+		status.text = "class_name のあるスクリプトは外部ファイルとして利用してください。"
+		return
+	var id := ""
+	for ref in change.doc.references:
+		if ref.raw == raw:
+			if not id:
+				id = _unused_name(ref.node_type, change.doc)
+			var line := change.lines[ref.line]
+			change.lines[ref.line] = line.left(ref.start) + id + line.substr(ref.end)
+	if id:
+		var source := "\n".join(change.lines) + '\n\n@script("%s"):\n' % id + Compiler.Document.indent_script(body) + "\n"
+		_apply_source(source, "", code.get_caret_line())
