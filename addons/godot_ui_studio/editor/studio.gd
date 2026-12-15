@@ -13,6 +13,13 @@ const SAMPLE := "res://examples/main_menu.gdui"
 const TEMPLATE := "VStack(spacing: 12):\n    Text(\"Hello, Godot\").font_size(24)\n"
 const SIZES := [Vector2i(640, 360), Vector2i(360, 640), Vector2i(1280, 720)]
 
+enum ViewMode { CODE, SPLIT, PREVIEW }
+
+var view_mode := ViewMode.SPLIT
+var view_buttons: Array[Button] = []
+var hierarchy_pane: VBoxContainer
+var preview_pane := VSplitContainer.new()
+var properties_pane: VBoxContainer
 var references := PopupMenu.new()
 var rename_dialog := ConfirmationDialog.new()
 var new_name := LineEdit.new()
@@ -67,20 +74,32 @@ var _syncing := false
 var _conflict := false
 var _watch_time := 0.0
 
+static func _ui(ja: String, en: String) -> String:
+	return ja if TranslationServer.get_tool_locale().begins_with("ja") else en
+
 func _ready() -> void:
 	size_flags_horizontal = SIZE_EXPAND_FILL
 	size_flags_vertical = SIZE_EXPAND_FILL
 	var toolbar := HBoxContainer.new()
 	add_child(toolbar)
-	_button(toolbar, "新規", func(): _choose("new"))
-	_button(toolbar, "開く", func(): _choose("open"))
-	_button(toolbar, "保存", save_document)
-	_button(toolbar, "別名保存", func(): _choose("copy"))
-	_button(toolbar, "シーンを書き出す", func(): _choose("export"))
+	_button(toolbar, _ui("新規", "New"), func(): _choose("new"))
+	_button(toolbar, _ui("開く", "Open"), func(): _choose("open"))
+	_button(toolbar, _ui("保存", "Save"), save_document)
+	_button(toolbar, _ui("別名保存", "Save As"), func(): _choose("copy"))
+	_button(toolbar, _ui("シーンを書き出す", "Export Scene"), func(): _choose("export"))
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	title.size_flags_horizontal = SIZE_EXPAND_FILL
 	toolbar.add_child(title)
 	title.hide()
+	toolbar.add_spacer(false)
+	var group := ButtonGroup.new()
+	var captions := [_ui("コード", "Code"), _ui("分割", "Split"), _ui("プレビュー", "Preview")]
+	for mode in captions.size():
+		var button := _button(toolbar, captions[mode], _set_view_mode.bind(mode))
+		button.toggle_mode = true
+		button.button_group = group
+		button.set_pressed_no_signal(mode == view_mode)
+		view_buttons.append(button)
 	add_child(tabs)
 	tabs.tab_close_display_policy = TabBar.CLOSE_BUTTON_SHOW_ALWAYS
 	tabs.tab_changed.connect(_switch_tab)
@@ -91,17 +110,18 @@ func _ready() -> void:
 	var split := HSplitContainer.new()
 	split.size_flags_vertical = SIZE_EXPAND_FILL
 	add_child(split)
-	var left := _pane(split, "階層")
+	var left := _pane(split, _ui("階層", "Hierarchy"))
+	hierarchy_pane = left
 	left.custom_minimum_size.x = 185 * EditorInterface.get_editor_scale()
 	var structure := HBoxContainer.new()
 	left.add_child(structure)
 	var add := MenuButton.new()
-	add.text = "子を追加"
+	add.text = _ui("子を追加", "Add Child")
 	structure.add_child(add)
 	for type in ["Text", "Button", "VStack", "HStack", "Spacer", "PanelContainer"]:
 		add.get_popup().add_item(type)
 	add.get_popup().id_pressed.connect(func(id): _add_child_control(add.get_popup().get_item_text(id)))
-	_button(structure, "削除", _remove_selected)
+	_button(structure, _ui("削除", "Delete"), _remove_selected)
 	outline.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	outline.size_flags_vertical = SIZE_EXPAND_FILL
 	left.add_child(outline)
@@ -116,7 +136,7 @@ func _ready() -> void:
 	references.index_pressed.connect(func(i):
 		code._history.append(code._cursor())
 		code._go_to(references.get_item_metadata(i)))
-	center = _pane(rest, "ソース")
+	center = _pane(rest, _ui("ソース", "Source"))
 	center.get_child(0).hide()
 	var trail := ScrollContainer.new()
 	trail.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
@@ -124,10 +144,10 @@ func _ready() -> void:
 	trail.add_child(crumbs)
 	center.add_child(trail)
 	center.size_flags_horizontal = SIZE_EXPAND_FILL
-	var right := VSplitContainer.new()
+	var right := preview_pane
 	right.size_flags_horizontal = SIZE_EXPAND_FILL
 	rest.add_child(right)
-	var canvas := _pane(right, "プレビュー")
+	var canvas := _pane(right, _ui("プレビュー", "Preview"))
 	canvas.size_flags_vertical = SIZE_EXPAND_FILL
 	var sizes := OptionButton.new()
 	for res: Vector2i in SIZES:
@@ -152,7 +172,7 @@ func _ready() -> void:
 	var options := HBoxContainer.new()
 	canvas.add_child(options)
 	options.add_child(sizes)
-	_button(options, "全体", preview.fit)
+	_button(options, _ui("全体", "Fit"), preview.fit)
 	datasets.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	datasets.size_flags_horizontal = SIZE_EXPAND_FILL
 	datasets.fit_to_longest_item = false
@@ -160,17 +180,17 @@ func _ready() -> void:
 	datasets.custom_minimum_size.x = 85 * EditorInterface.get_editor_scale()
 	datasets.item_selected.connect(_choose_dataset)
 	options.add_child(datasets)
-	play.text = "操作"
+	play.text = _ui("操作", "Interact")
 	play.toggle_mode = true
-	play.tooltip_text = "プレビューで入力を試す。終了すると初期状態に戻ります。"
+	play.tooltip_text = _ui("プレビューで入力を試す。終了すると初期状態に戻ります。", "Try the controls. Stop to restore the original state.")
 	play.toggled.connect(_set_playing)
 	options.add_child(play)
 	tools_menu.text = "⋯"
-	tools_menu.tooltip_text = "プレビュー設定"
+	tools_menu.tooltip_text = _ui("プレビュー設定", "Preview options")
 	options.add_child(tools_menu)
-	tools_menu.get_popup().add_check_item("サイズと親までの距離", 0)
-	tools_menu.get_popup().add_item("画面サイズを比較", 1)
-	tools_menu.get_popup().add_item("モックデータを比較", 2)
+	tools_menu.get_popup().add_check_item(_ui("サイズと親までの距離", "Size and parent distances"), 0)
+	tools_menu.get_popup().add_item(_ui("画面サイズを比較", "Compare screen sizes"), 1)
+	tools_menu.get_popup().add_item(_ui("モックデータを比較", "Compare datasets"), 2)
 	comparison.visible = false
 	add_child(comparison)
 	comparison.close_requested.connect(_close_comparison)
@@ -181,16 +201,16 @@ func _ready() -> void:
 	grid.size_flags_horizontal = SIZE_EXPAND_FILL
 	comparison_scroll.add_child(grid)
 	_setup_locales()
-	tools_menu.get_popup().add_item("PNG を保存…", 8)
-	tools_menu.get_popup().add_item("状態を一時変更…", 6)
-	tools_menu.get_popup().add_item("状態をリセット", 7)
+	tools_menu.get_popup().add_item(_ui("PNG を保存…", "Save PNG…"), 8)
+	tools_menu.get_popup().add_item(_ui("状態を一時変更…", "Edit preview state…"), 6)
+	tools_menu.get_popup().add_item(_ui("状態をリセット", "Reset preview state"), 7)
 	add_child(state_dialog)
-	state_dialog.title = "プレビューの状態（JSON）"
+	state_dialog.title = _ui("プレビューの状態（JSON）", "Preview state (JSON)")
 	state_dialog.add_child(state_text)
 	state_text.custom_minimum_size = Vector2(360, 220)
 	state_dialog.confirmed.connect(_update_state)
-	tools_menu.get_popup().add_item("テーマを試す…", 4)
-	tools_menu.get_popup().add_item("元のテーマに戻す", 5)
+	tools_menu.get_popup().add_item(_ui("テーマを試す…", "Try theme…"), 4)
+	tools_menu.get_popup().add_item(_ui("元のテーマに戻す", "Reset theme"), 5)
 	tools_menu.get_popup().id_pressed.connect(_preview_option)
 	canvas.add_child(preview)
 	preview.file_dropped.connect(func(file, point):
@@ -199,7 +219,8 @@ func _ready() -> void:
 			var line = preview._controls.find_key(hit) if hit else null
 			_drop_resource(file, line if line != null else _selected))
 	preview.picked.connect(func(line): _select(line, true))
-	var fields := _pane(right, "プロパティ")
+	var fields := _pane(right, _ui("プロパティ", "Properties"))
+	properties_pane = fields
 	fields.size_flags_vertical = SIZE_EXPAND_FILL
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = SIZE_EXPAND_FILL
@@ -215,7 +236,7 @@ func _ready() -> void:
 	)
 
 	add_child(rename_dialog)
-	rename_dialog.title = "名前を変更"
+	rename_dialog.title = _ui("名前を変更", "Rename")
 	rename_dialog.add_child(new_name)
 	rename_dialog.register_text_enter(new_name)
 	rename_dialog.confirmed.connect(_rename)
@@ -223,7 +244,7 @@ func _ready() -> void:
 	dialog.access = EditorFileDialog.ACCESS_RESOURCES
 	dialog.file_selected.connect(_file_selected)
 	add_child(discard)
-	discard.dialog_text = "現在の未保存の変更を破棄しますか？"
+	discard.dialog_text = _ui("現在の未保存の変更を破棄しますか？", "Discard unsaved changes to this document?")
 	discard.confirmed.connect(func(): _pending.call())
 	debounce.one_shot = true
 	debounce.wait_time = 0.18
@@ -238,11 +259,23 @@ func _ready() -> void:
 			code.text = draft.text
 			_refresh()
 	if _buffers:
-		status.text = "未保存の編集を復元しました。"
+		status.text = _ui("未保存の編集を復元しました。", "Restored unsaved edits.")
 	elif FileAccess.file_exists(SAMPLE):
 		_open(SAMPLE)
 	else:
 		_new_tab("", TEMPLATE)
+
+func _set_view_mode(mode: ViewMode) -> void:
+	view_mode = mode
+	view_buttons[mode].button_pressed = true
+	hierarchy_pane.visible = mode == ViewMode.SPLIT
+	center.visible = mode != ViewMode.PREVIEW
+	preview_pane.visible = mode != ViewMode.CODE
+	properties_pane.visible = mode == ViewMode.SPLIT
+	if mode == ViewMode.CODE:
+		code.grab_focus()
+	elif mode == ViewMode.PREVIEW and code.text != _compiled:
+		_refresh()
 
 func _configure_code() -> void:
 	code.size_flags_vertical = SIZE_EXPAND_FILL
@@ -317,7 +350,7 @@ func _switch_tab(index: int) -> void:
 	_conflict = tab.conflict
 	_dataset = tab.dataset
 	play.set_pressed_no_signal(false)
-	play.text = "操作"
+	play.text = _ui("操作", "Interact")
 	preview.set_interactive(false)
 	_refresh()
 	_watch_time = 1
@@ -398,17 +431,17 @@ func _choose(action: String) -> void:
 
 func _file_selected(file: String) -> void:
 	if _action in ["copy", "convert", "new"] and _find_buffer(file) >= 0 and not (_action == "copy" and file == path):
-		status.text = "別のタブで開いているファイルです。"
+		status.text = _ui("別のタブで開いているファイルです。", "This file is open in another tab.")
 		return
 	match _action:
 		"component":
 			_extract_component(file)
 		"png":
 			if not file.to_lower().ends_with(".png"):
-				status.text = "PNG ファイルを指定してください。"
+				status.text = _ui("PNG ファイルを指定してください。", "Choose a PNG file.")
 				return
 			var result := await preview.capture(file)
-			status.text = ("保存しました　" + file) if result == OK else error_string(result)
+			status.text = (_ui("保存しました　", "Saved  ") + file) if result == OK else error_string(result)
 			if result == OK:
 				EditorInterface.get_resource_filesystem().update_file(file)
 		"theme":
@@ -417,12 +450,12 @@ func _file_selected(file: String) -> void:
 				preview_theme = theme_resource
 				_refresh()
 			else:
-				status.text = "Theme リソースを選択してください。"
+				status.text = _ui("Theme リソースを選択してください。", "Choose a Theme resource.")
 		"open":
 			_open(file)
 		"convert":
 			if file.get_extension().to_lower() != "gdui" or _converted_source.is_empty():
-				status.text = "変換先には .gdui ファイルを指定してください。"
+				status.text = _ui("変換先には .gdui ファイルを指定してください。", "Choose a .gdui destination.")
 				return
 			if _write(file, _converted_source):
 				_new_tab(file, _converted_source)
@@ -441,7 +474,7 @@ func _file_selected(file: String) -> void:
 			_create_external(file)
 		"export":
 			if file.get_extension().to_lower() != "tscn":
-				status.text = "書き出し先には .tscn ファイルを指定してください。"
+				status.text = _ui("書き出し先には .tscn ファイルを指定してください。", "Choose a .tscn destination.")
 				return
 			var compiler := Compiler.new()
 			var packed := compiler.pack(code.text)
@@ -451,10 +484,10 @@ func _file_selected(file: String) -> void:
 			var result := ResourceSaver.save(packed, file)
 			if result == OK:
 				EditorInterface.get_resource_filesystem().scan()
-				status.text = "書き出しました　" + file
+				status.text = _ui("書き出しました　", "Exported  ") + file
 				var unused := compiler.doc.unused_scripts()
 				if unused:
-					status.text += "　未参照のため除外したスクリプト　" + ", ".join(unused)
+					status.text += _ui("　未参照のため除外したスクリプト　", "  Skipped unused scripts  ") + ", ".join(unused)
 			else:
 				status.text = error_string(result)
 
@@ -477,7 +510,7 @@ func _open(file: String) -> void:
 		return
 	var handle := FileAccess.open(file, FileAccess.READ)
 	if not handle:
-		status.text = "読み込みに失敗しました　" + error_string(FileAccess.get_open_error())
+		status.text = _ui("読み込みに失敗しました　", "Could not load file.  ") + error_string(FileAccess.get_open_error())
 		return
 	_new_tab(file, handle.get_as_text())
 
@@ -491,7 +524,7 @@ func _load_text(file: String, source: String) -> void:
 	code.source_dir = file.get_base_dir() if file else "res://"
 	_dataset = ""
 	play.set_pressed_no_signal(false)
-	play.text = "操作"
+	play.text = _ui("操作", "Interact")
 	preview.set_interactive(false)
 	_crlf = source.contains("\r\n")
 	baseline = source
@@ -538,7 +571,7 @@ func save_document() -> void:
 	if not FileAccess.file_exists(path) or FileAccess.get_file_as_string(path) != baseline:
 		_conflict = true
 		_caption()
-		status.text = "外部で変更されました。別名保存するか、開き直してください。"
+		status.text = _ui("外部で変更されました。別名保存するか、開き直してください。", "The file changed on disk. Save a copy or reopen it.")
 		return
 	var source := _disk_text()
 	if _write(path, source):
@@ -586,18 +619,20 @@ func _process(delta: float) -> void:
 	_caption()
 
 func _caption() -> void:
-	title.text = path.get_file() if path != "" else "無題"
+	title.text = path.get_file() if path != "" else _ui("無題", "Untitled")
 	title.tooltip_text = path
 	if is_dirty():
 		title.text += " *"
 	if _conflict:
-		title.text += "（外部で変更済み）"
+		title.text += _ui("（外部で変更済み）", " (changed on disk)")
 	if _active >= 0:
 		tabs.set_tab_title(_active, title.text)
 		tabs.set_tab_tooltip(_active, path)
 
 func _jump_error() -> void:
 	if _error_pos.y >= 0 and status.text.begins_with(_error_text):
+		if view_mode == ViewMode.PREVIEW:
+			_set_view_mode(ViewMode.SPLIT)
 		code._go_to(_error_pos)
 
 func _clear_error() -> void:
@@ -616,7 +651,7 @@ func _edited() -> void:
 		debounce.start(0.18)
 
 func _set_playing(enabled: bool) -> void:
-	play.text = "停止" if enabled else "操作"
+	play.text = _ui("停止", "Stop") if enabled else _ui("操作", "Interact")
 	preview.set_interactive(enabled)
 	if not enabled:
 		_refresh()
@@ -645,10 +680,10 @@ func _refresh() -> void:
 		preview.select(-1)
 		_diagnostic(compiler)
 		if preview._root:
-			status.text += "（プレビューは直前の表示です）"
+			status.text += _ui("（プレビューは直前の表示です）", " (showing the last valid preview)")
 		return
 	datasets.clear()
-	datasets.add_item("既定")
+	datasets.add_item(_ui("既定", "Default"))
 	datasets.visible = not compiler.preview_names.is_empty()
 	for label in compiler.preview_names:
 		datasets.add_item(label)
@@ -660,11 +695,12 @@ func _refresh() -> void:
 	preview.display(root, compiler.controls)
 	_branch(compiler.doc.root, null)
 	_selected = -1
-	_select(compiler.doc.owners.get(code.get_caret_line(), compiler.doc.root.line), false)
-	status.text = "%d 個の要素" % _nodes.size()
+	var owner: int = compiler.doc.owners.get(code.get_caret_line(), -1)
+	_select(owner if _items.has(owner) else compiler.doc.root.line, false)
+	status.text = _ui("%d 個の要素", "%d nodes") % _nodes.size()
 	var unused := compiler.doc.unused_scripts()
 	if unused:
-		status.text += "　未使用のスクリプト　" + ", ".join(unused)
+		status.text += _ui("　未使用のスクリプト　", "  Unused scripts  ") + ", ".join(unused)
 
 func _diagnostic(compiler: Compiler) -> void:
 	var doc := compiler.doc
@@ -673,11 +709,11 @@ func _diagnostic(compiler: Compiler) -> void:
 	if col == 0:
 		col = code.get_first_non_whitespace_column(row)
 	_error_pos = Vector2i(col, row)
-	_error_text = "%d 行 %d 列　%s" % [row + 1, col + 1, doc.error]
+	_error_text = _ui("%d 行 %d 列　%s", "Line %d, column %d   %s") % [row + 1, col + 1, doc.error]
 	status.text = _error_text
 	status.add_theme_color_override("font_color", get_theme_color("error_color", "Editor"))
 	status.mouse_default_cursor_shape = CURSOR_POINTING_HAND
-	status.tooltip_text = "クリックしてエラー箇所へ移動"
+	status.tooltip_text = _ui("クリックしてエラー箇所へ移動", "Click to jump to this error")
 
 func _branch(node: Dictionary, parent: TreeItem) -> void:
 	var item := outline.create_item(parent)
@@ -688,7 +724,7 @@ func _branch(node: Dictionary, parent: TreeItem) -> void:
 	item.set_tooltip_text(0, caption)
 	item.set_metadata(0, node.line)
 	if node.props.has("script"):
-		item.add_button(0, get_theme_icon("Script", "EditorIcons"), 0, false, "スクリプトを編集　" + node.props.script.raw)
+		item.add_button(0, get_theme_icon("Script", "EditorIcons"), 0, false, _ui("スクリプトを編集　", "Edit script  ") + node.props.script.raw)
 	_items[node.line] = item
 	_nodes[node.line] = node
 	for child in node.children:
@@ -706,10 +742,10 @@ func _edit_script(ref: String) -> void:
 			if script:
 				ScriptWorkspace.open_script(script)
 				return
-		status.text = "スクリプトを開けません　" + ref
+		status.text = _ui("スクリプトを開けません　", "Cannot open script  ") + ref
 		return
 	if not path.begins_with("res://"):
-		status.text = "先にプロジェクト内に .gdui を保存してください。"
+		status.text = _ui("先にプロジェクト内に .gdui を保存してください。", "Save the .gdui file in the project first.")
 		return
 	var doc := Compiler.Document.new()
 	doc.parse(code.text)
@@ -724,7 +760,7 @@ func _choose_extraction(id: String) -> void:
 
 func _new_script_path(file: String) -> bool:
 	if not file.begins_with("res://") or file.simplify_path() != file or file.get_extension() != "gd" or FileAccess.file_exists(file):
-		status.text = "プロジェクト内で未使用の .gd ファイル名を指定してください。"
+		status.text = _ui("プロジェクト内で未使用の .gd ファイル名を指定してください。", "Choose a new .gd path in the project.")
 		return false
 	return true
 
@@ -735,7 +771,7 @@ func _extract_script(file: String) -> void:
 	doc.parse(code.text)
 	var block: Dictionary = doc.scripts.get(_extract_id, {})
 	if doc.error or not block or not block.indent:
-		status.text = "定義を確認してください　" + _extract_id
+		status.text = _ui("定義を確認してください　", "Check the definition of  ") + _extract_id
 		return
 	if not _write(file, block.source):
 		return
@@ -784,7 +820,7 @@ func _create_external(file: String) -> void:
 	var refs: Array = doc.script_users.get(_external_id, [])
 	var base := Compiler.common_script_base(refs)
 	if doc.error or doc.scripts.has(_external_id) or not base:
-		status.text = "参照が変わりました。作成をやり直してください。"
+		status.text = _ui("参照が変わりました。作成をやり直してください。", "The references changed. Try again.")
 		return
 	if not _write(file, "extends %s\n" % base):
 		return
@@ -815,7 +851,7 @@ func _complete_new_script(type: String, pos: Vector2i) -> void:
 	var doc := Compiler.Document.new()
 	doc.parse("\n".join(lines))
 	if doc.error:
-		status.text = "ほかの構文エラーを修正してからスクリプトを作成してください。"
+		status.text = _ui("ほかの構文エラーを修正してからスクリプトを作成してください。", "Fix other syntax errors before creating a script.")
 		return
 	var id := _unused_name(type, doc)
 	_append_script(id, base, pos, id + close)
@@ -879,9 +915,9 @@ func _fields(line: int) -> void:
 	_clear_fields()
 	var node: Dictionary = _nodes[line]
 	if node.props.has("script"):
-		_button(inspector, "スクリプトを編集", _edit_script.bind(node.props.script.raw))
+		_button(inspector, _ui("スクリプトを編集", "Edit Script"), _edit_script.bind(node.props.script.raw))
 	elif ClassDB.is_parent_class(Compiler.ALIASES.get(node.type, node.type), "Node"):
-		_button(inspector, "スクリプトを埋め込む", _create_script.bind(line))
+		_button(inspector, _ui("スクリプトを埋め込む", "Embed Script"), _create_script.bind(line))
 	var info := code.hints.describe_line(code.text, line)
 	for key: String in node.props:
 		var span: Dictionary = node.props[key]
@@ -895,7 +931,7 @@ func _fields(line: int) -> void:
 		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		heading.add_child(label)
 		if node.type not in ["ForEach", "If"] and key != "scene":
-			_button(heading, "↶", _reset_property.bind(line, key)).tooltip_text = "指定を削除して既定値に戻す"
+			_button(heading, "↶", _reset_property.bind(line, key)).tooltip_text = _ui("指定を削除して既定値に戻す", "Remove the override and restore the default")
 		var commit := func(value): _patch_property(line, key, value)
 		var prop: Dictionary = info.get("props", {}).get(key, {})
 		var field := Fields.make(span.raw, prop, commit)
@@ -903,7 +939,7 @@ func _fields(line: int) -> void:
 		inspector.add_child(field)
 		if key == "script" or info.get("signals", {}).has(key):
 			var menu := MenuButton.new()
-			menu.text = "スクリプトを選択" if key == "script" else "接続メソッドを選択"
+			menu.text = _ui("スクリプトを選択", "Choose Script") if key == "script" else _ui("接続メソッドを選択", "Choose Handler")
 			var choices := code.hints.suggest(code.text, span.line, span.start)
 			for choice in choices:
 				if not choice.has("create_script"):
@@ -914,11 +950,11 @@ func _fields(line: int) -> void:
 	var row := HBoxContainer.new()
 	inspector.add_child(row)
 	var key_input := LineEdit.new()
-	key_input.placeholder_text = "プロパティ名"
+	key_input.placeholder_text = _ui("プロパティ名", "Property")
 	key_input.size_flags_horizontal = SIZE_EXPAND_FILL
 	row.add_child(key_input)
 	var value_input := LineEdit.new()
-	value_input.placeholder_text = "値"
+	value_input.placeholder_text = _ui("値", "Value")
 	value_input.size_flags_horizontal = SIZE_EXPAND_FILL
 	row.add_child(value_input)
 	_button(row, "+", func(): _patch_property(line, key_input.text, value_input.text))
@@ -1052,7 +1088,7 @@ func _drop_resource(file: String, line: int) -> void:
 	var literal := JSON.stringify(file)
 	if file.get_extension().to_lower() in ["gdui", "tscn"]:
 		if file == path:
-			status.text = "同じファイルは子シーンにできません。"
+			status.text = _ui("同じファイルは子シーンにできません。", "A file cannot reference itself as a child.")
 			return
 		_select(line, false)
 		_add_child_control("Scene(" + literal + ")")
@@ -1067,7 +1103,7 @@ func _drop_resource(file: String, line: int) -> void:
 	elif value is Theme or value is Font or value is Script:
 		_patch_property(line, "theme" if value is Theme else ("font" if value is Font else "script"), literal)
 	else:
-		status.text = "このリソースの種類には対応していません。"
+		status.text = _ui("このリソースの種類には対応していません。", "Unsupported resource type.")
 
 func _command(action: String) -> void:
 	var change := Refactor.new(code.text)
@@ -1080,7 +1116,7 @@ func _command(action: String) -> void:
 		references.clear()
 		var hits := change.occurrences(code._cursor())
 		if not hits:
-			status.text = "名前にカーソルを合わせてください。"
+			status.text = _ui("名前にカーソルを合わせてください。", "Place the caret on a name.")
 			return
 		hits.sort_custom(func(a, b): return a.start < b.start if a.row == b.row else a.row < b.row)
 		for hit in hits:
@@ -1100,7 +1136,7 @@ func _command(action: String) -> void:
 		_rename_source = code.text
 		var hits := change.occurrences(_rename_pos)
 		if not hits:
-			status.text = "状態名、埋め込みスクリプト名、または明示したノード名を選んでください。"
+			status.text = _ui("状態名、埋め込みスクリプト名、または明示したノード名を選んでください。", "Select a state key, embedded script name or explicit node name.")
 			return
 		var token := hits[0]
 		new_name.text = change.lines[token.row].substr(token.start, token.end - token.start)
@@ -1123,7 +1159,7 @@ func _command(action: String) -> void:
 		return
 	if action == "component":
 		if not change.nodes.has(first) or change.parents[first] < 0:
-			status.text = "切り出す子ノードを選択してください。"
+			status.text = _ui("切り出す子ノードを選択してください。", "Select a child node to extract.")
 			return
 		_component_line = first
 		_component_source = code.text
@@ -1149,7 +1185,7 @@ func _apply_source(result: String, error: String, row: int) -> bool:
 	var validator := Compiler.new()
 	var root := validator.build(result)
 	if not root:
-		status.text = "変更できません　" + validator.doc.error
+		status.text = _ui("変更できません　", "Could not apply change.  ") + validator.doc.error
 		return false
 	root.free()
 	var last := code.get_line_count() - 1
@@ -1160,7 +1196,7 @@ func _apply_source(result: String, error: String, row: int) -> bool:
 
 func _rename() -> void:
 	if _rename_source != code.text:
-		status.text = "ソースが変更されました。もう一度操作してください。"
+		status.text = _ui("ソースが変更されました。もう一度操作してください。", "The source changed. Try again.")
 		return
 	var change := Refactor.new(code.text)
 	var result := change.rename(_rename_pos, new_name.text)
@@ -1176,7 +1212,7 @@ func _preview_option(id: int) -> void:
 	elif id in [6, 7]:
 		var state := _state()
 		if not state:
-			status.text = "@state のある UI を選択してください。"
+			status.text = _ui("@state のある UI を選択してください。", "Choose a document with @state.")
 		elif id == 7:
 			state.reset()
 		else:
@@ -1206,7 +1242,7 @@ func _compare(by_data: bool) -> void:
 	if not _nodes:
 		return
 	var labels := [""] + Array(_compiler.preview_names)
-	comparison.title = "モックデータを比較" if by_data else "画面サイズを比較"
+	comparison.title = _ui("モックデータを比較", "Compare datasets") if by_data else _ui("画面サイズを比較", "Compare screen sizes")
 	for i in range(labels.size() if by_data else SIZES.size()):
 		var compiler := Compiler.new()
 		compiler.preview_name = labels[i] if by_data else _dataset
@@ -1220,7 +1256,7 @@ func _compare(by_data: bool) -> void:
 		grid.add_child(cell)
 		var label := Label.new()
 		label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-		label.text = (labels[i] if i else "既定") if by_data else "%d × %d" % [SIZES[i].x, SIZES[i].y]
+		label.text = (labels[i] if i else _ui("既定", "Default")) if by_data else "%d × %d" % [SIZES[i].x, SIZES[i].y]
 		cell.add_child(label)
 		var view := Preview.new()
 		cell.add_child(view)
@@ -1263,7 +1299,7 @@ func _setup_locales() -> void:
 			domain.add_translation(translation)
 			if translation.locale not in locales:
 				locales.append(translation.locale)
-	locale_menu.add_radio_check_item("既定")
+	locale_menu.add_radio_check_item(_ui("既定", "Default"))
 	for language in locales:
 		locale_menu.add_radio_check_item(language)
 	locale_menu.set_item_checked(0, true)
@@ -1273,7 +1309,7 @@ func _setup_locales() -> void:
 		locale = locale_menu.get_item_text(i) if i else ""
 		domain.set_locale_override(locale)
 		_refresh())
-	tools_menu.get_popup().add_submenu_node_item("言語", locale_menu, 3)
+	tools_menu.get_popup().add_submenu_node_item(_ui("言語", "Language"), locale_menu, 3)
 
 func _style_preview(root: Control) -> void:
 	if preview_theme:
@@ -1297,19 +1333,19 @@ func _update_state() -> void:
 		return
 	var values = Compiler.data_literal(state_text.text.strip_edges())
 	if not values is Dictionary or values.size() != state.initial.size():
-		status.text = "元と同じキーを持つ JSON オブジェクトを入力してください。"
+		status.text = _ui("元と同じキーを持つ JSON オブジェクトを入力してください。", "Enter a JSON object with the original keys.")
 		return
 	for key in state.initial:
 		if not state.accepts(typeof(state.initial[key]), values.get(key)):
-			status.text = "値の型を確認してください　" + key
+			status.text = _ui("値の型を確認してください　", "Check the value type for  ") + key
 			return
 	for key in values:
 		state.set_value(key, values[key])
-	status.text = "プレビューだけに変更を反映しました。"
+	status.text = _ui("プレビューだけに変更を反映しました。", "Applied to the preview only.")
 
 func _extract_component(file: String) -> void:
 	if code != _component_tab or code.text != _component_source or not file.begins_with("res://") or not file.ends_with(".gdui") or FileAccess.file_exists(file) or _find_buffer(file) >= 0:
-		status.text = "新しい .gdui ファイルを指定してください。"
+		status.text = _ui("新しい .gdui ファイルを指定してください。", "Choose a new .gdui file.")
 		return
 	var change := Refactor.new(code.text)
 	var original_tab := code
@@ -1322,7 +1358,7 @@ func _extract_component(file: String) -> void:
 	var result := change.splice(first, node.last, PackedStringArray([node.indent + "Scene(" + JSON.stringify(file) + ")"]))
 	if not _write(file, source):
 		return
-	status.text = "切り出したファイルをインポートしています。"
+	status.text = _ui("切り出したファイルをインポートしています。", "Importing the extracted scene…")
 	for attempt in 100:
 		await get_tree().create_timer(0.1).timeout
 		if not is_inside_tree():
@@ -1333,18 +1369,18 @@ func _extract_component(file: String) -> void:
 			if _apply_source(result, "", first):
 				return
 			break
-	status.text = "ファイルを作成しましたが、参照は置換できませんでした　" + file
+	status.text = _ui("ファイルを作成しましたが、参照は置換できませんでした　", "Created the file but could not replace its references.  ") + file
 
 func _embed_external(change: Refactor, raw: String) -> void:
 	var file = JSON.parse_string(raw)
 	if change.error or not file is String or not file.begins_with("res://") or not file.ends_with(".gd") or not FileAccess.file_exists(file):
-		status.text = "プロジェクト内の .gd ファイルを選択してください。"
+		status.text = _ui("プロジェクト内の .gd ファイルを選択してください。", "Choose a .gd file in the project.")
 		return
 	var body := FileAccess.get_file_as_string(file)
 	var named := RegEx.new()
 	named.compile("(?m)^\\s*class_name\\b")
 	if named.search(body):
-		status.text = "class_name のあるスクリプトは外部ファイルとして利用してください。"
+		status.text = _ui("class_name のあるスクリプトは外部ファイルとして利用してください。", "Keep scripts with class_name in external files.")
 		return
 	var id := ""
 	for ref in change.doc.references:

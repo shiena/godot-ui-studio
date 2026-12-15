@@ -1,6 +1,8 @@
 @tool
 extends Control
 
+const NAVIGATION_HINT := "ホイールで拡大縮小・中ドラッグで移動・中ダブルクリックで全体表示・右下でリサイズ"
+
 signal file_dropped(path: String, point: Vector2)
 
 signal picked(line: int)
@@ -20,11 +22,16 @@ var _resizing := false
 var _resize_origin := Vector2.ZERO
 var _resize_scale := 1.0
 
+func _navigation_hint() -> String:
+	if TranslationServer.get_tool_locale().begins_with("ja"):
+		return NAVIGATION_HINT
+	return "Wheel to zoom, middle-drag to pan, double middle-click to fit. Drag the lower-right corner to resize."
+
 func _ready() -> void:
 	clip_contents = true
 	resized.connect(queue_redraw)
 	viewport.size_changed.connect(queue_redraw)
-	tooltip_text = "ホイールで拡大縮小・中ドラッグで移動・中ダブルクリックで全体表示・右下でリサイズ"
+	tooltip_text = _navigation_hint()
 	custom_minimum_size = Vector2(180, 110)
 	size_flags_vertical = SIZE_EXPAND_FILL
 	viewport.size = Vector2i(640, 360)
@@ -44,6 +51,7 @@ func _ready() -> void:
 
 func set_interactive(enabled: bool) -> void:
 	interactive = enabled
+	tooltip_text = "" if enabled else _navigation_hint()
 	queue_redraw()
 	viewport.gui_disable_input = not enabled
 	focus_mode = FOCUS_CLICK if enabled else FOCUS_NONE
