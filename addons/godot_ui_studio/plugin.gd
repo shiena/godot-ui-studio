@@ -51,7 +51,7 @@ func _script_saved(resource: Resource) -> void:
 		studio.workspace.sync(studio, resource.resource_path)
 
 func _get_unsaved_status(for_scene: String) -> String:
-	if for_scene == "" and studio and studio.is_dirty():
+	if for_scene == "" and studio and studio.any_dirty():
 		return "UI Studio に未保存の変更があります。"
 	return ""
 

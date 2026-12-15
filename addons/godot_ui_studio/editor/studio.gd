@@ -20,6 +20,10 @@ var _rename_source := ""
 var workspace := ScriptWorkspace.new()
 var _extract_id := ""
 var _external_id := ""
+var tabs := TabBar.new()
+var center: VBoxContainer
+var _buffers: Array[Dictionary] = []
+var _active := -1
 var code := SourceEdit.new()
 var outline := Outline.new()
 var preview := Preview.new()
@@ -54,14 +58,21 @@ func _ready() -> void:
 	size_flags_vertical = SIZE_EXPAND_FILL
 	var toolbar := HBoxContainer.new()
 	add_child(toolbar)
-	_button(toolbar, "新規", func(): _guard_switch(func(): _choose("new")))
-	_button(toolbar, "開く", func(): _guard_switch(func(): _choose("open")))
+	_button(toolbar, "新規", func(): _choose("new"))
+	_button(toolbar, "開く", func(): _choose("open"))
 	_button(toolbar, "保存", save_document)
 	_button(toolbar, "別名保存", func(): _choose("copy"))
 	_button(toolbar, "シーンを書き出す", func(): _choose("export"))
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	title.size_flags_horizontal = SIZE_EXPAND_FILL
 	toolbar.add_child(title)
+	title.hide()
+	add_child(tabs)
+	tabs.tab_close_display_policy = TabBar.CLOSE_BUTTON_SHOW_ALWAYS
+	tabs.tab_changed.connect(_switch_tab)
+	tabs.tab_close_pressed.connect(func(i):
+		_switch_tab(i)
+		_guard_switch(_close_tab))
 
 	var split := HSplitContainer.new()
 	split.size_flags_vertical = SIZE_EXPAND_FILL
@@ -86,33 +97,8 @@ func _ready() -> void:
 	var rest := HSplitContainer.new()
 	rest.size_flags_horizontal = SIZE_EXPAND_FILL
 	split.add_child(rest)
-	var center := _pane(rest, "ソース")
+	center = _pane(rest, "ソース")
 	center.size_flags_horizontal = SIZE_EXPAND_FILL
-	code.size_flags_vertical = SIZE_EXPAND_FILL
-	code.gutters_draw_line_numbers = true
-	code.highlight_current_line = true
-	code.indent_use_spaces = true
-	code.indent_size = 4
-	code.command_requested.connect(_command)
-	code.text_changed.connect(_edited)
-	code.caret_changed.connect(_caret_changed)
-	code.edit_script_requested.connect(_edit_script)
-	code.extract_requested.connect(_choose_extraction)
-	code.fix_requested.connect(_fix_script)
-	code.new_script_requested.connect(_complete_new_script)
-	var colors := CodeHighlighter.new()
-	var settings := EditorInterface.get_editor_settings()
-	var palette := "text_editor/theme/highlighting/"
-	colors.symbol_color = settings.get_setting(palette + "symbol_color")
-	colors.function_color = settings.get_setting(palette + "function_color")
-	colors.member_variable_color = settings.get_setting(palette + "member_variable_color")
-	colors.number_color = settings.get_setting(palette + "number_color")
-	colors.add_color_region("\"", "\"", settings.get_setting(palette + "string_color"))
-	colors.add_color_region("#", "", settings.get_setting(palette + "comment_color"), true)
-	for alias in Compiler.ALIASES:
-		colors.add_keyword_color(alias, settings.get_setting(palette + "engine_type_color"))
-	code.syntax_highlighter = colors
-	center.add_child(code)
 	var right := VSplitContainer.new()
 	right.size_flags_horizontal = SIZE_EXPAND_FILL
 	rest.add_child(right)
@@ -159,10 +145,6 @@ func _ready() -> void:
 			var hit := preview._pick(preview._root, preview.canvas_point(point))
 			var line = preview._controls.find_key(hit) if hit else null
 			_drop_resource(file, line if line != null else _selected))
-	code.file_dropped.connect(func(file, point):
-		var row := code.get_line_column_at_pos(point).y
-		if _compiler:
-			_drop_resource(file, _compiler.doc.owners.get(row, _selected)))
 	preview.picked.connect(func(line): _select(line, true))
 	var fields := _pane(right, "プロパティ")
 	fields.size_flags_vertical = SIZE_EXPAND_FILL
@@ -194,16 +176,122 @@ func _ready() -> void:
 	debounce.wait_time = 0.18
 	add_child(debounce)
 	debounce.timeout.connect(_refresh)
-	var recovery = EditorInterface.get_editor_settings().get_project_metadata("ui_studio", "draft", {})
-	if recovery is Dictionary and recovery.has_all(["path", "baseline", "text"]):
-		_load_text(recovery.path, recovery.baseline)
-		code.text = recovery.text
-		_refresh()
+	var recovery = EditorInterface.get_editor_settings().get_project_metadata("ui_studio", "draft", [])
+	if recovery is Dictionary:
+		recovery = [recovery]
+	for draft in recovery:
+		if draft is Dictionary and draft.has_all(["path", "baseline", "text"]):
+			_new_tab(draft.path, draft.baseline)
+			code.text = draft.text
+			_refresh()
+	if _buffers:
 		status.text = "未保存の編集を復元しました。"
 	elif FileAccess.file_exists(SAMPLE):
 		_open(SAMPLE)
 	else:
+		_new_tab("", TEMPLATE)
+
+func _configure_code() -> void:
+	code.size_flags_vertical = SIZE_EXPAND_FILL
+	code.gutters_draw_line_numbers = true
+	code.highlight_current_line = true
+	code.indent_use_spaces = true
+	code.indent_size = 4
+	code.command_requested.connect(_command)
+	code.text_changed.connect(_edited)
+	code.caret_changed.connect(_caret_changed)
+	code.edit_script_requested.connect(_edit_script)
+	code.extract_requested.connect(_choose_extraction)
+	code.fix_requested.connect(_fix_script)
+	code.new_script_requested.connect(_complete_new_script)
+	var colors := CodeHighlighter.new()
+	var settings := EditorInterface.get_editor_settings()
+	var palette := "text_editor/theme/highlighting/"
+	colors.symbol_color = settings.get_setting(palette + "symbol_color")
+	colors.function_color = settings.get_setting(palette + "function_color")
+	colors.member_variable_color = settings.get_setting(palette + "member_variable_color")
+	colors.number_color = settings.get_setting(palette + "number_color")
+	colors.add_color_region("\"", "\"", settings.get_setting(palette + "string_color"))
+	colors.add_color_region("#", "", settings.get_setting(palette + "comment_color"), true)
+	for alias in Compiler.ALIASES:
+		colors.add_keyword_color(alias, settings.get_setting(palette + "engine_type_color"))
+	code.syntax_highlighter = colors
+	center.add_child(code)
+	code.file_dropped.connect(func(file, point):
+		var row := code.get_line_column_at_pos(point).y
+		if _compiler:
+			_drop_resource(file, _compiler.doc.owners.get(row, _selected)))
+
+func _remember() -> void:
+	if _active >= 0:
+		_buffers[_active] = {"edit":code, "path":path, "baseline":baseline, "dataset":_dataset, "conflict":_conflict}
+
+func _find_buffer(file: String) -> int:
+	_remember()
+	for i in _buffers.size():
+		if _buffers[i].path == file:
+			return i
+	return -1
+
+func _new_tab(file: String, source: String) -> void:
+	if _active >= 0:
+		_remember()
+		code.hide()
+		code = SourceEdit.new()
+	_configure_code()
+	_active = _buffers.size()
+	_buffers.append({})
+	tabs.set_block_signals(true)
+	tabs.add_tab(file.get_file())
+	tabs.current_tab = _active
+	tabs.set_block_signals(false)
+	_load_text(file, source)
+
+func _switch_tab(index: int) -> void:
+	if index < 0 or index >= _buffers.size() or index == _active:
+		return
+	_remember()
+	code.hide()
+	_active = index
+	tabs.current_tab = index
+	var tab := _buffers[index]
+	code = tab.edit
+	code.show()
+	path = tab.path
+	baseline = tab.baseline
+	_crlf = baseline.contains("\r\n")
+	_conflict = tab.conflict
+	_dataset = tab.dataset
+	play.set_pressed_no_signal(false)
+	play.text = "操作"
+	preview.set_interactive(false)
+	_refresh()
+	_watch_time = 1
+
+func _close_tab() -> void:
+	if _buffers.size() == 1:
 		_load_text("", TEMPLATE)
+		return
+	var index := _active
+	_switch_tab(index - 1 if index > 0 else 1)
+	tabs.set_block_signals(true)
+	tabs.remove_tab(index)
+	_buffers[index].edit.queue_free()
+	_buffers.remove_at(index)
+	_active = tabs.current_tab
+	tabs.set_block_signals(false)
+	_clear_draft()
+
+func _buffer_text(tab: Dictionary) -> String:
+	return tab.edit.text.replace("\n", "\r\n") if tab.baseline.contains("\r\n") else tab.edit.text
+
+func dirty_file(file: String) -> bool:
+	var i := _find_buffer(file)
+	return i >= 0 and _buffer_text(_buffers[i]) != _buffers[i].baseline
+
+func any_dirty() -> bool:
+	_remember()
+	return _buffers.any(func(tab): return _buffer_text(tab) != tab.baseline)
 
 func _pane(parent: Control, heading: String) -> VBoxContainer:
 	var pane := VBoxContainer.new()
@@ -251,6 +339,9 @@ func _choose(action: String) -> void:
 	dialog.popup_centered_ratio(0.65)
 
 func _file_selected(file: String) -> void:
+	if _action in ["copy", "convert", "new"] and _find_buffer(file) >= 0 and not (_action == "copy" and file == path):
+		status.text = "別のタブで開いているファイルです。"
+		return
 	match _action:
 		"open":
 			_open(file)
@@ -259,16 +350,16 @@ func _file_selected(file: String) -> void:
 				status.text = "変換先には .gdui ファイルを指定してください。"
 				return
 			if _write(file, _converted_source):
-				_load_text(file, _converted_source)
+				_new_tab(file, _converted_source)
 				_converted_source = ""
 		"new":
 			if _write(file, TEMPLATE):
-				_load_text(file, TEMPLATE)
+				_new_tab(file, TEMPLATE)
 		"copy":
 			if file == path:
 				save_document()
 			elif _write(file, _disk_text()):
-				_load_text(file, _disk_text())
+				_new_tab(file, _disk_text())
 		"extract":
 			_extract_script(file)
 		"external":
@@ -293,10 +384,13 @@ func _file_selected(file: String) -> void:
 				status.text = error_string(result)
 
 func open_document(file: String) -> void:
-	if file != path:
-		_guard_switch(func(): _open(file))
+	_open(file)
 
 func _open(file: String) -> void:
+	var existing := _find_buffer(file)
+	if existing >= 0:
+		_switch_tab(existing)
+		return
 	if file.get_extension().to_lower() == "tscn":
 		var converter := SceneConverter.new()
 		_converted_source = converter.convert_file(file)
@@ -310,7 +404,7 @@ func _open(file: String) -> void:
 	if not handle:
 		status.text = "読み込みに失敗しました　" + error_string(FileAccess.get_open_error())
 		return
-	_load_text(file, handle.get_as_text())
+	_new_tab(file, handle.get_as_text())
 
 func _choose_conversion_target(scene_file: String) -> void:
 	_choose("convert")
@@ -333,16 +427,27 @@ func _load_text(file: String, source: String) -> void:
 	_clear_draft()
 
 func preserve_changes() -> void:
-	if not is_dirty():
-		return
-	if path != "":
-		save_document()
-	if is_dirty():
-		EditorInterface.get_editor_settings().set_project_metadata("ui_studio", "draft",
-			{"path": path, "baseline": baseline, "text": code.text})
+	_remember()
+	for i in _buffers.size():
+		var tab := _buffers[i]
+		var value := _buffer_text(tab)
+		if value == tab.baseline or not tab.path:
+			continue
+		if FileAccess.file_exists(tab.path) and FileAccess.get_file_as_string(tab.path) == tab.baseline and _write(tab.path, value):
+			tab.baseline = value
+			if i == _active:
+				baseline = value
+			tabs.set_tab_title(i, tab.path.get_file())
+	_clear_draft()
+	_caption()
 
 func _clear_draft() -> void:
-	EditorInterface.get_editor_settings().set_project_metadata("ui_studio", "draft", {})
+	_remember()
+	var pending := []
+	for tab in _buffers:
+		if _buffer_text(tab) != tab.baseline:
+			pending.append({"path":tab.path, "baseline":tab.baseline, "text":tab.edit.text})
+	EditorInterface.get_editor_settings().set_project_metadata("ui_studio", "draft", pending)
 
 func _disk_text() -> String:
 	return code.text.replace("\n", "\r\n") if _crlf else code.text
@@ -411,6 +516,9 @@ func _caption() -> void:
 		title.text += " *"
 	if _conflict:
 		title.text += "（外部で変更済み）"
+	if _active >= 0:
+		tabs.set_tab_title(_active, title.text)
+		tabs.set_tab_tooltip(_active, path)
 
 func _jump_error() -> void:
 	if _error_pos.y >= 0 and status.text.begins_with(_error_text):

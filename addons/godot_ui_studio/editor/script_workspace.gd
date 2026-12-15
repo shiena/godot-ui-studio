@@ -75,7 +75,7 @@ func sync(studio, path: String) -> void:
 	var doc := Document.new()
 	doc.parse(source)
 	var block: Dictionary = doc.scripts.get(entry.id, {})
-	if doc.error or not block or not body.strip_edges() or block.source.sha256_text() not in [entry.digest, digest] or (active and studio.baseline != disk):
+	if doc.error or not block or (not active and studio.dirty_file(file)) or not body.strip_edges() or block.source.sha256_text() not in [entry.digest, digest] or (active and studio.baseline != disk):
 		var warning := "元の定義と自動統合できません。編集内容は作業ファイルにあります　%s → %s" % [path, file]
 		if _reported.get(path) != digest:
 			if not active or not studio.is_visible_in_tree():

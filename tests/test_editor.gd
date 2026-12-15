@@ -98,6 +98,7 @@ func run() -> void:
 	verify_containers(studio)
 	verify_rename(studio)
 	verify_format(studio)
+	verify_tabs(studio)
 	verify_completion(studio)
 	verify_scripts(studio)
 	verify_script_fixes(studio)
@@ -486,3 +487,17 @@ func verify_format(studio: Studio) -> void:
 	check(Studio.Refactor.new(studio.code.text).formatted() == studio.code.text, "Idempotent format")
 	studio.code.undo()
 	check(studio.code.text == source, "Undo format once")
+
+func verify_tabs(studio: Studio) -> void:
+	studio._load_text("", "Label:")
+	studio._patch_property(0, "text", '"local"')
+	var index := studio.tabs.current_tab
+	studio._new_tab("user://tab_test.gdui", "Button:")
+	check(studio.any_dirty() and not studio.is_dirty(), "Detect dirty background tab")
+	studio._switch_tab(index)
+	check(studio.code.text.contains("local"), "Retain unsaved buffer")
+	studio.code.undo()
+	check(studio.code.text == "Label:", "Keep each tab's undo history")
+	studio._switch_tab(index + 1)
+	studio._close_tab()
+	check(studio.path == "", "Close without replacing another tab")
