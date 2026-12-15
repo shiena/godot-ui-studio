@@ -100,6 +100,7 @@ func run() -> void:
 	verify_format(studio)
 	verify_tabs(studio)
 	verify_guides(studio)
+	verify_compare(studio)
 	verify_completion(studio)
 	verify_scripts(studio)
 	verify_script_fixes(studio)
@@ -510,3 +511,11 @@ func verify_guides(studio: Studio) -> void:
 	var info := studio.preview.measure()
 	check(studio.preview.guides and info.min.x > 0 and info.before + info.rect.size + info.after == info.bounds.size, "Measure selected bounds relative to the parent")
 	studio._preview_option(0)
+
+func verify_compare(studio: Studio) -> void:
+	studio._load_text("", FileAccess.get_file_as_string("res://examples/inventory.gdui"))
+	studio._compare(true)
+	check(studio.grid.get_child_count() == 4 and studio.grid.get_child(1).get_child(0).text == "Empty", "Compare all mock datasets")
+	studio._compare(false)
+	check(studio.grid.get_child(1).get_child(1).viewport.size == Vector2i(360, 640), "Compare portrait and landscape")
+	studio._close_comparison()

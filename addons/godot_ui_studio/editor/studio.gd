@@ -26,6 +26,8 @@ var _buffers: Array[Dictionary] = []
 var _active := -1
 var code := SourceEdit.new()
 var outline := Outline.new()
+var comparison := Window.new()
+var grid := GridContainer.new()
 var tools_menu := MenuButton.new()
 var preview := Preview.new()
 var play := Button.new()
@@ -144,6 +146,17 @@ func _ready() -> void:
 	tools_menu.tooltip_text = "プレビュー設定"
 	options.add_child(tools_menu)
 	tools_menu.get_popup().add_check_item("サイズと親までの距離", 0)
+	tools_menu.get_popup().add_item("画面サイズを比較", 1)
+	tools_menu.get_popup().add_item("モックデータを比較", 2)
+	comparison.visible = false
+	add_child(comparison)
+	comparison.close_requested.connect(_close_comparison)
+	var comparison_scroll := ScrollContainer.new()
+	comparison.add_child(comparison_scroll)
+	comparison_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	grid.columns = 2
+	grid.size_flags_horizontal = SIZE_EXPAND_FILL
+	comparison_scroll.add_child(grid)
 	tools_menu.get_popup().id_pressed.connect(_preview_option)
 	canvas.add_child(preview)
 	preview.file_dropped.connect(func(file, point):
@@ -1047,3 +1060,40 @@ func _preview_option(id: int) -> void:
 		preview.guides = not preview.guides
 		tools_menu.get_popup().set_item_checked(0, preview.guides)
 		preview.queue_redraw()
+	elif id in [1, 2]:
+		_compare(id == 2)
+
+func _close_comparison() -> void:
+	comparison.hide()
+	for child in grid.get_children():
+		grid.remove_child(child)
+		child.queue_free()
+
+func _compare(by_data: bool) -> void:
+	_close_comparison()
+	_refresh()
+	if not _nodes:
+		return
+	var labels := [""] + Array(_compiler.preview_names)
+	comparison.title = "モックデータを比較" if by_data else "画面サイズを比較"
+	for i in range(labels.size() if by_data else SIZES.size()):
+		var compiler := Compiler.new()
+		compiler.preview_name = labels[i] if by_data else _dataset
+		var root := compiler.build(code.text)
+		if not root:
+			_close_comparison()
+			_diagnostic(compiler)
+			return
+		var cell := VBoxContainer.new()
+		cell.size_flags_horizontal = SIZE_EXPAND_FILL
+		grid.add_child(cell)
+		var label := Label.new()
+		label.text = (labels[i] if i else "既定") if by_data else "%d × %d" % [SIZES[i].x, SIZES[i].y]
+		cell.add_child(label)
+		var view := Preview.new()
+		cell.add_child(view)
+		view.custom_minimum_size = Vector2(280, 210)
+		view.viewport.size = preview.viewport.size if by_data else SIZES[i]
+		view.display(root, compiler.controls)
+		view.picked.connect(func(line): view.select(line))
+	comparison.popup_centered_clamped(Vector2i(960, 640), 0.85)
