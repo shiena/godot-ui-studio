@@ -72,6 +72,7 @@ func run() -> void:
 			verify_counter(compiler.pack(converted))
 		DirAccess.remove_absolute(temp)
 	verify_conversion()
+	verify_overlook()
 	if failures == 0:
 		print("PASS: DSL, source ranges, diagnostics, preview, import, scene export and signals")
 	quit(1 if failures else 0)
@@ -434,6 +435,34 @@ func verify_conversion() -> void:
 	scene.pack(group)
 	check(converter.convert_scene(scene) == "" and converter.error.contains("Card") and converter.error.contains("unsupportedKey"), "Reject property names that would change on import")
 	group.free()
+
+func verify_overlook() -> void:
+	var scene := load("res://examples/overlook3d/Overlook3D.tscn") as PackedScene
+	check(scene != null, "Import Overlook 3D")
+	if not scene:
+		return
+	var screen := scene.instantiate()
+	get_root().add_child(screen)
+	var view := screen.get_node("Landscape").get_child(0) as SubViewport
+	check(view != null and view.get_camera_3d() != null, "Create a dedicated 3D camera")
+	var wind: HSlider = screen.find_child("wind", true, false)
+	wind.value = 0
+	check(view.get("wind") == 0.0, "Stop wind from the panel")
+	wind.value = 92
+	check(is_equal_approx(view.get("wind"), 0.92), "Pass the wind slider to the forest")
+	var state := screen.get_node("UIState")
+	state.set_value("show_birds", false)
+	check(not view.get_node("Swallows").visible, "Hide the 3D flock")
+	state.set_value("time_of_day", 18.75)
+	check(screen.find_child("Clock", true, false).text == "18:45", "Format fractional hours")
+	var grove: MultiMeshInstance3D = view.find_child("NearBoughs", true, false)
+	var first := grove.multimesh.get_instance_transform(0)
+	state.set_value("landscape_seed", 42)
+	check(view.get("terrain_seed") == 42, "Regenerate on seed changes")
+	state.set_value("landscape_seed", 17)
+	grove = view.find_child("NearBoughs", true, false)
+	check(grove.multimesh.get_instance_transform(0) == first, "Reproduce the same forest for a given seed")
+	screen.free()
 
 func verify_counter(scene: PackedScene) -> void:
 	check(scene != null, "Load packed scene")

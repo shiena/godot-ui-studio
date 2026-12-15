@@ -1,0 +1,13 @@
+[remap]
+
+importer="godot_ui_studio.scene"
+type="PackedScene"
+uid="uid://bxkty1w5ilhpr"
+path="res://.godot/imported/overlook.gdui-dd943c4e5e969aa5e2c2e47708152ee5.scn"
+
+[deps]
+
+source_file="res://examples/overlook3d/overlook.gdui"
+dest_files=["res://.godot/imported/overlook.gdui-dd943c4e5e969aa5e2c2e47708152ee5.scn"]
+
+[params]

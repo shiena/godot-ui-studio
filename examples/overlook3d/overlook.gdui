@@ -1,0 +1,279 @@
+@state:
+    title: "Photo mode"
+    panel_width: 416
+    sun_height: 52
+    time_of_day: 18
+    cloud_position: 34
+    cloud_cover: 52
+    wind: 42
+    fog: 48
+    reflection: 84
+    angle: 0
+    fov: 55
+    landscape_seed: 17
+    show_birds: true
+    show_grid: false
+    cinema_bars: false
+
+Control.name("Overlook3D").script("res://examples/overlook3d/overlook.gd"):
+    ColorRect.full_rect(true).color("#111d2e")
+    SubViewportContainer.name("Landscape"):
+        full_rect: true
+        offset_left: bind(panel_width)
+        stretch: true
+        mouse_filter: ignore
+    Control.name("Guides"):
+        full_rect: true
+        offset_left: bind(panel_width)
+        mouse_filter: ignore
+        visible: bind(show_grid)
+    VBoxContainer.name("Bars"):
+        full_rect: true
+        offset_left: bind(panel_width)
+        visible: bind(cinema_bars)
+        ColorRect.color("#080e18").custom_minimum_size(Vector2(0, 70))
+        Spacer()
+        ColorRect.color("#080e18").custom_minimum_size(Vector2(0, 70))
+
+    Padding.name("Settings"):
+        anchor_bottom: 1
+        offset_right: bind(panel_width)
+        margin_left: 28
+        margin_right: 28
+        margin_top: 26
+        margin_bottom: 22
+        VStack(spacing: 0):
+            HStack(spacing: 11):
+                Control.name("Emblem").custom_minimum_size(Vector2(34, 30))
+                Text("Overlook").font_color("#ffbd7a").font_size(22)
+                Spacer()
+                Text("3D").font_color("#ffbd7a").font_size(16)
+            Control.custom_minimum_size(Vector2(0, 5))
+            Text(bind(title)).font_color("#fff5e8").font_size(39)
+            Spacer().custom_minimum_size(Vector2(0, 12))
+            HStack(spacing: 12):
+                Text("SKY & LIGHT").font_size(14).font_color("#94a6be")
+                ColorRect.color("#34445a").size_flags_vertical(4).size_flags_horizontal(3).custom_minimum_size(Vector2(0, 1))
+            Control.custom_minimum_size(Vector2(0, 5))
+            HStack(spacing: 9):
+                custom_minimum_size: Vector2(0, 37)
+                Text("Sun height").font_size(18).custom_minimum_size(Vector2(144, 0))
+                HSlider.name("sun_height"):
+                    size_flags_vertical: 4
+                    size_flags_horizontal: 3
+                    min_value: 0
+                    max_value: 100
+                    step: 1
+                    value: bind(sun_height)
+                    slider: resource("track")
+                    grabber_area: resource("fill")
+                    grabber_area_highlight: resource("fill")
+                Text(bind(sun_height)).font_size(17).font_color("#ffbd7a").horizontal_alignment(right).custom_minimum_size(Vector2(51, 0))
+            HStack(spacing: 9):
+                custom_minimum_size: Vector2(0, 37)
+                Text("Time of day").font_size(18).custom_minimum_size(Vector2(144, 0))
+                HSlider.name("time_of_day"):
+                    size_flags_vertical: 4
+                    size_flags_horizontal: 3
+                    min_value: 8
+                    max_value: 21
+                    step: 0.25
+                    value: bind(time_of_day)
+                    slider: resource("track")
+                    grabber_area: resource("fill")
+                    grabber_area_highlight: resource("fill")
+                Text(bind(time_of_day)).name("Clock").font_size(17).font_color("#ffbd7a").horizontal_alignment(right).custom_minimum_size(Vector2(51, 0))
+            HStack(spacing: 9):
+                custom_minimum_size: Vector2(0, 37)
+                Text("Cloud position").font_size(18).custom_minimum_size(Vector2(144, 0))
+                HSlider.name("cloud_position"):
+                    size_flags_vertical: 4
+                    size_flags_horizontal: 3
+                    min_value: 0
+                    max_value: 100
+                    step: 1
+                    value: bind(cloud_position)
+                    slider: resource("track")
+                    grabber_area: resource("fill")
+                    grabber_area_highlight: resource("fill")
+                Text(bind(cloud_position)).font_size(17).font_color("#ffbd7a").horizontal_alignment(right).custom_minimum_size(Vector2(51, 0))
+            HStack(spacing: 9):
+                custom_minimum_size: Vector2(0, 37)
+                Text("Cloud cover").font_size(18).custom_minimum_size(Vector2(144, 0))
+                HSlider.name("cloud_cover"):
+                    size_flags_vertical: 4
+                    size_flags_horizontal: 3
+                    min_value: 0
+                    max_value: 100
+                    step: 1
+                    value: bind(cloud_cover)
+                    slider: resource("track")
+                    grabber_area: resource("fill")
+                    grabber_area_highlight: resource("fill")
+                Text(bind(cloud_cover)).font_size(17).font_color("#ffbd7a").horizontal_alignment(right).custom_minimum_size(Vector2(51, 0))
+            HStack(spacing: 9):
+                custom_minimum_size: Vector2(0, 37)
+                Text("Wind speed").font_size(18).custom_minimum_size(Vector2(144, 0))
+                HSlider.name("wind"):
+                    size_flags_vertical: 4
+                    size_flags_horizontal: 3
+                    min_value: 0
+                    max_value: 100
+                    step: 1
+                    value: bind(wind)
+                    slider: resource("track")
+                    grabber_area: resource("fill")
+                    grabber_area_highlight: resource("fill")
+                Text(bind(wind)).font_size(17).font_color("#ffbd7a").horizontal_alignment(right).custom_minimum_size(Vector2(51, 0))
+            Spacer().custom_minimum_size(Vector2(0, 12))
+            HStack(spacing: 12):
+                Text("LANDSCAPE & LENS").font_size(14).font_color("#94a6be")
+                ColorRect.color("#34445a").size_flags_vertical(4).size_flags_horizontal(3).custom_minimum_size(Vector2(0, 1))
+            Control.custom_minimum_size(Vector2(0, 5))
+            HStack(spacing: 9):
+                custom_minimum_size: Vector2(0, 37)
+                Text("Valley haze").font_size(18).custom_minimum_size(Vector2(144, 0))
+                HSlider.name("fog"):
+                    size_flags_vertical: 4
+                    size_flags_horizontal: 3
+                    min_value: 0
+                    max_value: 100
+                    step: 1
+                    value: bind(fog)
+                    slider: resource("track")
+                    grabber_area: resource("fill")
+                    grabber_area_highlight: resource("fill")
+                Text(bind(fog)).font_size(17).font_color("#ffbd7a").horizontal_alignment(right).custom_minimum_size(Vector2(51, 0))
+            HStack(spacing: 9):
+                custom_minimum_size: Vector2(0, 37)
+                Text("Reflection").font_size(18).custom_minimum_size(Vector2(144, 0))
+                HSlider.name("reflection"):
+                    size_flags_vertical: 4
+                    size_flags_horizontal: 3
+                    min_value: 0
+                    max_value: 100
+                    step: 1
+                    value: bind(reflection)
+                    slider: resource("track")
+                    grabber_area: resource("fill")
+                    grabber_area_highlight: resource("fill")
+                Text(bind(reflection)).font_size(17).font_color("#ffbd7a").horizontal_alignment(right).custom_minimum_size(Vector2(51, 0))
+            HStack(spacing: 9):
+                custom_minimum_size: Vector2(0, 37)
+                Text("Camera angle").font_size(18).custom_minimum_size(Vector2(144, 0))
+                HSlider.name("angle"):
+                    size_flags_vertical: 4
+                    size_flags_horizontal: 3
+                    min_value: -12
+                    max_value: 12
+                    step: 1
+                    value: bind(angle)
+                    slider: resource("track")
+                    grabber_area: resource("fill")
+                    grabber_area_highlight: resource("fill")
+                Text(bind(angle)).font_size(17).font_color("#ffbd7a").horizontal_alignment(right).custom_minimum_size(Vector2(51, 0))
+            HStack(spacing: 9):
+                custom_minimum_size: Vector2(0, 37)
+                Text("Field of view").font_size(18).custom_minimum_size(Vector2(144, 0))
+                HSlider.name("fov"):
+                    size_flags_vertical: 4
+                    size_flags_horizontal: 3
+                    min_value: 43
+                    max_value: 68
+                    step: 1
+                    value: bind(fov)
+                    slider: resource("track")
+                    grabber_area: resource("fill")
+                    grabber_area_highlight: resource("fill")
+                Text(bind(fov)).font_size(17).font_color("#ffbd7a").horizontal_alignment(right).custom_minimum_size(Vector2(51, 0))
+            HStack(spacing: 9):
+                custom_minimum_size: Vector2(0, 37)
+                Text("Landscape seed").font_size(18).custom_minimum_size(Vector2(144, 0))
+                HSlider.name("landscape_seed"):
+                    size_flags_vertical: 4
+                    size_flags_horizontal: 3
+                    min_value: 1
+                    max_value: 99
+                    step: 1
+                    value: bind(landscape_seed)
+                    slider: resource("track")
+                    grabber_area: resource("fill")
+                    grabber_area_highlight: resource("fill")
+                Text(bind(landscape_seed)).font_size(17).font_color("#ffbd7a").horizontal_alignment(right).custom_minimum_size(Vector2(51, 0))
+            Spacer().custom_minimum_size(Vector2(0, 12))
+            ColorRect.color("#34445a").custom_minimum_size(Vector2(0, 1))
+            Control.custom_minimum_size(Vector2(0, 8))
+            CheckButton("Birds"):
+                name: "show_birds"
+                custom_minimum_size: Vector2(0, 36)
+                button_pressed: bind(show_birds)
+                font_size: 18
+                normal: resource("plain")
+                theme_override_styles/pressed: resource("plain")
+                hover: resource("plain")
+                hover_pressed: resource("plain")
+                font_pressed_color: "#fff5e8"
+                font_hover_color: "#ffbd7a"
+                font_hover_pressed_color: "#ffbd7a"
+            CheckButton("Rule of thirds"):
+                name: "show_grid"
+                custom_minimum_size: Vector2(0, 36)
+                button_pressed: bind(show_grid)
+                font_size: 18
+                normal: resource("plain")
+                theme_override_styles/pressed: resource("plain")
+                hover: resource("plain")
+                hover_pressed: resource("plain")
+                font_pressed_color: "#fff5e8"
+                font_hover_color: "#ffbd7a"
+                font_hover_pressed_color: "#ffbd7a"
+            CheckButton("Cinema bars"):
+                name: "cinema_bars"
+                custom_minimum_size: Vector2(0, 36)
+                button_pressed: bind(cinema_bars)
+                font_size: 18
+                normal: resource("plain")
+                theme_override_styles/pressed: resource("plain")
+                hover: resource("plain")
+                hover_pressed: resource("plain")
+                font_pressed_color: "#fff5e8"
+                font_hover_color: "#ffbd7a"
+                font_hover_pressed_color: "#ffbd7a"
+
+@resource("track", type: "StyleBoxFlat"):
+    bg_color: "#40516a"
+    content_margin_top: 2
+    content_margin_bottom: 2
+    corner_radius_top_left: 2
+    corner_radius_top_right: 2
+    corner_radius_bottom_left: 2
+    corner_radius_bottom_right: 2
+
+@resource("fill", type: "StyleBoxFlat"):
+    bg_color: "#ffb575"
+    content_margin_top: 2
+    content_margin_bottom: 2
+    corner_radius_top_left: 2
+    corner_radius_top_right: 2
+    corner_radius_bottom_left: 2
+    corner_radius_bottom_right: 2
+
+@resource("plain", type: "StyleBoxEmpty"):
+
+@preview("Last light"):
+    sun_height: 6
+    time_of_day: 18.75
+    cloud_position: 73
+    cinema_bars: true
+
+@preview("Blue hour"):
+    time_of_day: 20
+    show_birds: false
+    fog: 64
+
+@preview("Clear morning"):
+    time_of_day: 9
+    cloud_cover: 24
+    fog: 25
+    landscape_seed: 42
+    show_grid: true

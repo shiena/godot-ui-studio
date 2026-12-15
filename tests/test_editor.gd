@@ -11,9 +11,11 @@ func _enter_tree() -> void:
 func _verify_project_paths() -> void:
 	var resolver := Studio.SourceEdit.Completion.new()
 	var options := matches(resolver, 'Button("Go").script("res://examples/|")')
-	check(options.keys() == ["res://examples/count_button.gd"], "Offer compatible project scripts only")
+	var compatible := ["res://examples/count_button.gd", "res://examples/overlook3d/overlook.gd"]
+	check(options.size() == compatible.size() and options.has_all(compatible), "Offer compatible project scripts only")
 	var scenes := matches(resolver, 'VStack:\n    Scene("res://examples/|")')
 	check(scenes.has_all(["res://examples/inventory.gdui", "res://examples/panel.tscn"]), "Index project scenes")
+	check(scenes.has_all(["res://examples/overlook3d/Overlook3D.tscn", "res://examples/overlook3d/overlook.gdui"]), "Index the nested 3D example")
 	if not failures:
 		print("PASS: project path completion")
 

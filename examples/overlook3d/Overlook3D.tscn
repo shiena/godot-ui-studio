@@ -1,0 +1,5 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://examples/overlook3d/overlook.gdui" id="1"]
+
+[node name="Overlook3D" instance=ExtResource("1")]
