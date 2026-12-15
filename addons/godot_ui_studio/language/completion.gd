@@ -421,7 +421,25 @@ func _context(before: String, left: String) -> void:
 		if not prop.get("usage", 0) & PROPERTY_USAGE_SCRIPT_VARIABLE:
 			_binding()
 
+const SNIPPETS := {
+	"入力欄": 'HStack(spacing: 8):\n    Text("Name")\n    LineEdit(placeholder_text: "Name")',
+	"確認ボタン": 'HStack(spacing: 8):\n    Spacer()\n    Button("Cancel")\n    Button("OK")',
+	"カード": 'PanelContainer:\n    VStack(spacing: 8):\n        Text("Title").font_size(24)\n        Text("Description")',
+}
+
 func _classes_at_line_start() -> void:
+	if _line.substr(end).strip_edges().is_empty():
+		var indent := _line.left(start)
+		var step := "\t" if "\t" in indent else "    "
+		var keys := ["InputRow", "ConfirmButtons", "Card"]
+		var i := 0
+		for name in SNIPPETS:
+			var template: String = SNIPPETS[name]
+			var count := options.size()
+			_offer(keys[i], CodeEdit.KIND_CLASS, "スニペット・" + name, template)
+			if options.size() > count:
+				options[-1].insert = template.replace("    ", step).replace("\n", "\n" + indent)
+			i += 1
 	for alias in Compiler.ALIASES:
 		_offer(alias, CodeEdit.KIND_CLASS, Compiler.ALIASES[alias], "Godot  ·  " + Compiler.ALIASES[alias])
 	for name in _classes:

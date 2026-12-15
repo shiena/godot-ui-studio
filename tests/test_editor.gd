@@ -116,6 +116,7 @@ func run() -> void:
 	verify_scrub(studio)
 	verify_swatch(studio)
 	verify_hover_resource(studio)
+	verify_snippet_completion(studio)
 	verify_completion(studio)
 	verify_scripts(studio)
 	verify_script_fixes(studio)
@@ -671,3 +672,13 @@ func verify_hover_resource(studio: Studio) -> void:
 	var tip := studio.code._texture_tip("res://test.tres", texture)
 	check(tip.get_child(0).texture == texture and "test.tres" in tip.get_child(1).text, "Show image, dimensions and path")
 	tip.free()
+
+func verify_snippet_completion(studio: Studio) -> void:
+	studio._load_text("", "VStack:\n    ConfirmB")
+	var edit := studio.code
+	edit._go_to(Vector2i(12, 1))
+	edit._request_code_completion(true)
+	edit._confirm_code_completion(false)
+	check('    HStack(spacing: 8):\n        Spacer()' in edit.text and edit.get_caret_line() == 4, "Complete a multiline snippet with nested indentation")
+	edit.undo()
+	check(edit.text.ends_with("ConfirmB"), "Undo snippet completion")

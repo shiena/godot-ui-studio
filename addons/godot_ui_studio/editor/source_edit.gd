@@ -9,11 +9,7 @@ const Document = preload("../language/document.gd")
 signal edit_script_requested(reference: String)
 signal command_requested(action: String)
 var edit_menu := PopupMenu.new()
-const SNIPPETS := {
-	"入力欄": 'HStack(spacing: 8):\n    Text("Name")\n    LineEdit(placeholder_text: "Name")',
-	"確認ボタン": 'HStack(spacing: 8):\n    Spacer()\n    Button("Cancel")\n    Button("OK")',
-	"カード": 'PanelContainer:\n    VStack(spacing: 8):\n        Text("Title").font_size(24)\n        Text("Description")',
-}
+const SNIPPETS := Completion.SNIPPETS
 
 var _literal := {}
 var _swatches: Array[Dictionary] = []
@@ -200,7 +196,8 @@ func _confirm_code_completion(_replace: bool) -> void:
 	if completion.start != completion.end:
 		select(_position.y, completion.start, _position.y, completion.end)
 	insert_text_at_caret(entry.insert)
-	set_caret_column(completion.start + entry.insert.length() - entry.back)
+	if not "\n" in entry.insert:
+		set_caret_column(completion.start + entry.insert.length() - entry.back)
 	end_complex_operation()
 
 func _reset_scripts() -> void:
