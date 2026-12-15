@@ -22,6 +22,8 @@ var datasets := OptionButton.new()
 var _dataset := ""
 var inspector := VBoxContainer.new()
 var status := Label.new()
+var _error_pos := Vector2i(-1, -1)
+var _error_text := ""
 var title := Label.new()
 var debounce := Timer.new()
 var dialog := EditorFileDialog.new()
@@ -138,6 +140,11 @@ func _ready() -> void:
 	scroll.add_child(inspector)
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(status)
+	status.mouse_filter = MOUSE_FILTER_STOP
+	status.gui_input.connect(func(event):
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			_jump_error()
+	)
 
 	add_child(dialog)
 	dialog.access = EditorFileDialog.ACCESS_RESOURCES
@@ -367,7 +374,18 @@ func _caption() -> void:
 	if _conflict:
 		title.text += "（外部で変更済み）"
 
+func _jump_error() -> void:
+	if _error_pos.y >= 0 and status.text.begins_with(_error_text):
+		code._go_to(_error_pos)
+
+func _clear_error() -> void:
+	_error_pos = Vector2i(-1, -1)
+	status.tooltip_text = ""
+	status.mouse_default_cursor_shape = CURSOR_ARROW
+	status.remove_theme_color_override("font_color")
+
 func _edited() -> void:
+	_clear_error()
 	_caption()
 	debounce.start()
 
@@ -382,6 +400,7 @@ func _choose_dataset(index: int) -> void:
 	_refresh()
 
 func _refresh() -> void:
+	_clear_error()
 	debounce.stop()
 	_caption()
 	var compiler := Compiler.new()
@@ -419,7 +438,17 @@ func _refresh() -> void:
 		status.text += "　未使用のスクリプト　" + ", ".join(unused)
 
 func _diagnostic(compiler: Compiler) -> void:
-	status.text = "%d 行 %d 列　%s" % [compiler.doc.error_line + 1, compiler.doc.error_column + 1, compiler.doc.error]
+	var doc := compiler.doc
+	var row := clampi(doc.error_line, 0, code.get_line_count() - 1)
+	var col := doc.error_column
+	if col == 0:
+		col = code.get_first_non_whitespace_column(row)
+	_error_pos = Vector2i(col, row)
+	_error_text = "%d 行 %d 列　%s" % [row + 1, col + 1, doc.error]
+	status.text = _error_text
+	status.add_theme_color_override("font_color", get_theme_color("error_color", "Editor"))
+	status.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	status.tooltip_text = "クリックしてエラー箇所へ移動"
 
 func _branch(node: Dictionary, parent: TreeItem) -> void:
 	var item := outline.create_item(parent)

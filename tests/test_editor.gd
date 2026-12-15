@@ -90,6 +90,7 @@ func run() -> void:
 	check(studio.is_dirty() and FileAccess.get_file_as_string(tmp).ends_with("# external\r\n"), "Preserve both sides of a conflict")
 	DirAccess.remove_absolute(tmp)
 	verify_folds(studio)
+	verify_diagnostics(studio)
 	verify_completion(studio)
 	verify_scripts(studio)
 	verify_script_fixes(studio)
@@ -388,3 +389,14 @@ func verify_folds(studio: Studio) -> void:
 		check(code.is_line_folded(row), "Fold UI and directive blocks")
 		code._go_to(Vector2i(4, row + 1))
 		check(not code.is_line_folded(row), "Reveal folded target")
+
+func verify_diagnostics(studio: Studio) -> void:
+	studio._load_text("", "VStack:\n    Text().nonsense(4)")
+	studio.code.fold_line(0)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	studio.status.gui_input.emit(click)
+	check(studio.code._cursor() == Vector2i(4, 1) and not studio.code.is_line_folded(0), "Click error to reveal source")
+	studio._load_text("", "Label:")
+	check(studio._error_pos.y == -1, "Clear stale diagnostics")
