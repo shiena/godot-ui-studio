@@ -44,6 +44,7 @@ func _initialize() -> void:
 		var meter := custom.instantiate()
 		check(meter is Label and meter.get("amount") == 20, "Resolve named Control scripts")
 		meter.free()
+	verify_instances()
 	verify_exports()
 	verify_connections()
 	verify_nested_scripts(compiler)
@@ -65,6 +66,34 @@ func _initialize() -> void:
 	if failures == 0:
 		print("PASS: DSL, source ranges, diagnostics, preview, import, scene export and signals")
 	quit(1 if failures else 0)
+
+func verify_instances() -> void:
+	var compiler := Compiler.new()
+	var source := """VStack:
+    Scene("res://examples/panel.tscn").name("First")
+    Scene("res://examples/main_menu.gdui").name("Second")
+    Placeholder("res://examples/panel.tscn").name("Later")
+"""
+	var view := compiler.build(source)
+	check(view != null, compiler.doc.error)
+	if view:
+		check(view.get_node("Second").get_script() == null and view.get_node("Second/VStack/Button").get_script() == null, "No scripts in nested previews")
+		view.free()
+	var packed := compiler.pack(source)
+	check(packed != null, compiler.doc.error)
+	if not packed:
+		return
+	var converter := SceneConverter.new()
+	var converted := converter.convert_scene(packed)
+	check(converted != "" and converted.contains("Placeholder"), "Nested scene conversion: " + converter.error)
+	var copy := compiler.pack(converted)
+	check(copy != null, compiler.doc.error)
+	if copy:
+		var result := copy.instantiate()
+		check(result.get_node("First/Options/Title").text == "Audio" and result.get_node("Later") is InstancePlaceholder, "Preserve nested UI and placeholders")
+		result.get_node("Second/VStack/Button").pressed.emit()
+		check(result.get_node("Second/VStack/Count").text == "1", "Nested source keeps its controller")
+		result.free()
 
 func verify_exports() -> void:
 	var source := """VStack:

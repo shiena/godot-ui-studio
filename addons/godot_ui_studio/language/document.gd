@@ -99,7 +99,7 @@ func _header(node: Dictionary) -> void:
 					_pos += 1
 				else:
 					_pos = start
-					key = "text"
+					key = "scene" if node.type in ["Scene", "Placeholder"] else "text"
 				_property(node, key, ",)")
 				if _peek() != ",":
 					break

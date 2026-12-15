@@ -29,13 +29,23 @@ func convert_scene(scene: PackedScene) -> String:
 	for index in state.get_node_count():
 		var path := _path_key(state.get_node_path(index))
 		var type := state.get_node_type(index)
-		if state.is_node_instance_placeholder(index) or state.get_node_instance(index):
-			return _fail(path, "インスタンス化されたシーンには対応していません。")
-		if not ClassDB.is_parent_class(type, "Control" if index == 0 else "Node"):
+		var instance := state.get_node_instance(index)
+		var scene_path := ""
+		if state.is_node_instance_placeholder(index):
+			scene_path = state.get_node_instance_placeholder(index)
+			type = &"Placeholder"
+		elif instance:
+			scene_path = instance.resource_path
+			type = &"Scene"
+		elif not ClassDB.is_parent_class(type, "Control" if index == 0 else "Node"):
 			return _fail(path, "Controlを継承する組み込みノードが必要です（%s）。" % type)
 		if index > 0 and state.get_node_owner_path(index) != ^".":
 			return _fail(path, "シーンルート以外の所有者には対応していません。")
 		var props := {"name": JSON.stringify(str(state.get_node_name(index)))}
+		if instance or type == &"Placeholder":
+			if not scene_path.begins_with("res://") or scene_path.contains("::"):
+				return _fail(path, "外部シーンのパスが必要です。")
+			props.scene = JSON.stringify(scene_path)
 		if state.get_node_groups(index):
 			props.groups = JSON.stringify(state.get_node_groups(index))
 		if index == 0:

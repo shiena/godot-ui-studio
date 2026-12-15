@@ -9,12 +9,14 @@ const ALIASES := {"VStack": "VBoxContainer", "HStack": "HBoxContainer", "ZStack"
 var doc := Document.new()
 var controls := {}
 var _resources := {}
+var _preview := true
 var _exports: Array[Dictionary] = []
 var _signals: Array[Dictionary] = []
 var _scripts: Dictionary[Node, Script] = {}
 
 # The caller owns the returned root. A failed build frees its partial tree.
 func build(source: String, preview := true) -> Control:
+	_preview = preview
 	controls.clear()
 	_signals.clear()
 	_exports.clear()
@@ -50,10 +52,64 @@ func pack(source: String) -> PackedScene:
 		return null
 	return packed
 
+# Reconstruct only native properties. Instantiating the scene would run tool scripts.
+func _preview_scene(scene: PackedScene, line: int, depth := 0) -> Node:
+	var state := scene.get_state()
+	var nodes := {}
+	for i in state.get_node_count():
+		var path := state.get_node_path(i)
+		var nested := state.get_node_instance(i)
+		var type := state.get_node_type(i)
+		var node: Node
+		if nested and depth < 32:
+			node = _preview_scene(nested, line, depth + 1)
+		elif ClassDB.is_parent_class(type, "Node") and ClassDB.can_instantiate(type) and ClassDB.class_get_api_type(type) == ClassDB.API_CORE:
+			node = ClassDB.instantiate(type)
+		if not node or (i > 0 and not nodes.has(state.get_node_path(i, true))):
+			_error(line, "Cannot preview nested scene '%s' at %s." % [scene.resource_path, path])
+			if node:
+				node.free()
+			if nodes.has(^"."):
+				nodes[^"."].free()
+			return null
+		node.name = state.get_node_name(i)
+		nodes[path] = node
+		if i > 0:
+			nodes[state.get_node_path(i, true)].add_child(node)
+			node.owner = nodes[^"."]
+		for j in state.get_node_property_count(i):
+			var key := state.get_node_property_name(i, j)
+			var value = state.get_node_property_value(i, j)
+			if key == &"script" and value is Script:
+				_scripts[node] = value
+			elif key != &"script" and key in node:
+				node.set(key, value)
+	return nodes.get(^".")
+
+func _instance(node: Dictionary) -> Node:
+	var path = _string_value(node.props.get("scene", {}).get("raw", ""))
+	if not path is String or not path.begins_with("res://") or not ResourceLoader.exists(path, "PackedScene"):
+		_error(node.line, "Expected a project scene path.")
+		return null
+	var scene := load(path) as PackedScene
+	if not scene:
+		_error(node.line, "Cannot load scene '%s'." % path)
+		return null
+	var result := _preview_scene(scene, node.line) if _preview else scene.instantiate(PackedScene.GEN_EDIT_STATE_INSTANCE)
+	if not result:
+		_error(node.line, "Cannot instantiate scene '%s'." % path)
+	elif node.type == "Placeholder":
+		result.set_scene_instance_load_placeholder(true)
+	return result
+
 func _build_node(node: Dictionary, parent: Node, root: Control) -> Node:
 	var type: String = ALIASES.get(node.type, node.type)
 	var custom_path := ""
-	if not ClassDB.class_exists(type):
+	var is_scene: bool = node.type in ["Scene", "Placeholder"]
+	if is_scene and (not parent or node.props.has("script")):
+		_error(node.line, "Use scene references as children and keep their original scripts.")
+		return null
+	if not is_scene and not ClassDB.class_exists(type):
 		for entry in ProjectSettings.get_global_class_list():
 			if entry.class != type:
 				continue
@@ -63,11 +119,14 @@ func _build_node(node: Dictionary, parent: Node, root: Control) -> Node:
 				custom_path = entry.path
 			break
 	var required := "Node" if parent else "Control"
-	if not ClassDB.is_parent_class(type, required) or not ClassDB.can_instantiate(type) or not ClassDB.is_class_enabled(type) or ClassDB.class_get_api_type(type) != ClassDB.API_CORE:
+	if not is_scene and (not ClassDB.is_parent_class(type, required) or not ClassDB.can_instantiate(type) or not ClassDB.is_class_enabled(type) or ClassDB.class_get_api_type(type) != ClassDB.API_CORE):
 		_error(node.line, "Unsupported node type '%s'." % node.type)
 		return null
-	var control: Node = ClassDB.instantiate(type)
-	control.name = node.type
+	var control: Node = _instance(node) if is_scene else ClassDB.instantiate(type)
+	if not control:
+		return null
+	if not is_scene:
+		control.name = node.type
 	if parent:
 		parent.add_child(control, true)
 		control.owner = root
@@ -87,6 +146,8 @@ func _build_node(node: Dictionary, parent: Node, root: Control) -> Node:
 		var editable: bool = info.usage & PROPERTY_USAGE_EDITOR and not info.usage & PROPERTY_USAGE_READ_ONLY
 		if info.usage & PROPERTY_USAGE_STORAGE or editable:
 			properties[str(info.name)] = info
+	if is_scene and _scripts.has(control):
+		_collect_exports(_scripts[control], properties)
 	if custom_path != "":
 		if node.props.has("script"):
 			_error(node.line, "A named script class already defines its script.")
@@ -100,7 +161,7 @@ func _build_node(node: Dictionary, parent: Node, root: Control) -> Node:
 		if not doc.error.is_empty():
 			return control
 	for key: String in node.props:
-		if key == "script":
+		if key == "script" or (is_scene and key == "scene"):
 			continue
 		var span: Dictionary = node.props[key]
 		_apply(control, root, key, span, properties)
@@ -122,6 +183,9 @@ func _read_script(control: Node, span: Dictionary, properties: Dictionary) -> vo
 		_error(span.line, "Cannot attach '%s' to %s." % [path, control.get_class()])
 		return
 	_scripts[control] = script
+	_collect_exports(script, properties)
+
+func _collect_exports(script: Script, properties: Dictionary) -> void:
 	while script:
 		for info in script.get_script_property_list():
 			if info.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and info.usage & PROPERTY_USAGE_STORAGE:
