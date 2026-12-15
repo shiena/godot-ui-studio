@@ -159,6 +159,35 @@ In UI Studio’s source editor, type `Button("Start").fo` and select `font_size`
 
 ## Edit in UI Studio
 
+Each file opens in its own tab with a separate undo history. An asterisk marks unsaved edits. Click an ancestor above the source to move up the hierarchy, or use the fold arrows beside the line numbers. Click an error below the editor to reveal the relevant line.
+
+### Source shortcuts
+
+| Action | Result |
+| --- | --- |
+| F2 or Shift+F12 on a name | Rename or list references to a state key, embedded script, or explicitly named node in this document. Node references include signal target paths. The editor leaves GDScript bodies and other files unchanged. |
+| Shift+Alt+F | Format indentation and spacing while preserving embedded script bodies. |
+| Complete `InputRow`, `ConfirmButtons`, or `Card` | Insert an indented template at the start of a line. |
+| Hover over a property or project path | See type information, available descriptions and defaults, or an image preview for textures. |
+| Hold Alt and drag a number horizontally | Adjust the value and preview the layout. Undo the entire drag with Ctrl+Z. |
+| Click the colored underline below a color | Open the color picker and preview the change. |
+
+Right-click the source and choose **UI を編集** (Edit UI) to wrap adjacent siblings, switch a vertical stack to a horizontal one or back, or remove a container with no explicit properties. The menu also lets you duplicate a subtree, convert properties between inline and block forms, and extract a bindable literal into `@state`.
+
+To reuse a subtree, choose **子ツリーを .gdui に切り出す…** and specify a new file. UI Studio checks that the child works independently, copies embedded scripts it uses, then replaces it with a `Scene` reference after import. Resolve dependencies on parent state or resources before extraction. Undo restores the source and keeps the new file.
+
+To embed a saved external GDScript, right-click its path and choose **スクリプト → 埋め込みに変換**. Matching references share one new definition. The original file remains on disk. Scripts with `class_name` must stay external.
+
+### Properties and preview
+
+Use the property controls to edit booleans, numbers, vectors, colors, enums, resources, scripts and signal handlers. The reset arrow removes the explicit property. Drag one file from the FileSystem dock to the source or preview to assign a script, font, theme or texture, or add a child image or scene.
+
+Use the mouse wheel to zoom, drag with the middle button to pan and double-click it to fit. Drag the lower-right corner to resize the viewport. In interaction mode the preview forwards wheel input to the controls.
+
+Open **⋯** above the preview to see actual and minimum sizes and distances to the parent. Compare landscape and portrait sizes or all named `@preview` datasets in a separate window. Reopen the comparison to refresh it. You can also try a theme, select a language from project translations, edit temporary state as JSON, or save a PNG at viewport resolution. A preview rebuild resets temporary state. These options leave the document and the project's locale unchanged.
+
+### Common actions
+
 | Action | Result |
 | --- | --- |
 | Click a source line, a hierarchy item, or a control in the preview | Select the same element in all three views and show its properties. |
