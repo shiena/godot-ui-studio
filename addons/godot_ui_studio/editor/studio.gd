@@ -30,6 +30,9 @@ var code := SourceEdit.new()
 var outline := Outline.new()
 var comparison := Window.new()
 var grid := GridContainer.new()
+var locale_menu := PopupMenu.new()
+var preview_domain := StringName("gdui_%s" % get_instance_id())
+var locale := ""
 var tools_menu := MenuButton.new()
 var preview := Preview.new()
 var play := Button.new()
@@ -169,6 +172,7 @@ func _ready() -> void:
 	grid.columns = 2
 	grid.size_flags_horizontal = SIZE_EXPAND_FILL
 	comparison_scroll.add_child(grid)
+	_setup_locales()
 	tools_menu.get_popup().id_pressed.connect(_preview_option)
 	canvas.add_child(preview)
 	preview.file_dropped.connect(func(file, point):
@@ -606,6 +610,7 @@ func _refresh() -> void:
 	if active == -1:
 		_dataset = ""
 	datasets.select(active + 1)
+	_style_preview(root)
 	preview.display(root, compiler.controls)
 	_branch(compiler.doc.root, null)
 	_selected = -1
@@ -1124,6 +1129,7 @@ func _compare(by_data: bool) -> void:
 		cell.add_child(view)
 		view.custom_minimum_size = Vector2(280, 210)
 		view.viewport.size = preview.viewport.size if by_data else SIZES[i]
+		_style_preview(root)
 		view.display(root, compiler.controls)
 		view.picked.connect(func(line): view.select(line))
 	comparison.popup_centered_clamped(Vector2i(960, 640), 0.85)
@@ -1146,3 +1152,35 @@ func _breadcrumbs(item: TreeItem) -> void:
 func _scroll_trail() -> void:
 	if crumbs.get_child_count():
 		crumbs.get_parent().ensure_control_visible(crumbs.get_child(-1))
+
+func _setup_locales() -> void:
+	var domain := TranslationServer.get_or_add_domain(preview_domain)
+	var locales := ["en", "ja"]
+	for file in ProjectSettings.get_setting("internationalization/locale/translations", []):
+		if not ResourceLoader.exists(file):
+			continue
+		var translation := load(file) as Translation
+		if translation:
+			domain.add_translation(translation)
+			if translation.locale not in locales:
+				locales.append(translation.locale)
+	locale_menu.add_radio_check_item("既定")
+	for language in locales:
+		locale_menu.add_radio_check_item(language)
+	locale_menu.set_item_checked(0, true)
+	locale_menu.index_pressed.connect(func(i):
+		for index in locale_menu.item_count:
+			locale_menu.set_item_checked(index, i == index)
+		locale = locale_menu.get_item_text(i) if i else ""
+		domain.set_locale_override(locale)
+		_refresh())
+	tools_menu.get_popup().add_submenu_node_item("言語", locale_menu, 3)
+
+func _style_preview(root: Control) -> void:
+	if locale:
+		root.set_translation_domain(preview_domain)
+		root.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_ALWAYS
+
+func _exit_tree() -> void:
+	if TranslationServer.has_domain(preview_domain):
+		TranslationServer.remove_domain(preview_domain)

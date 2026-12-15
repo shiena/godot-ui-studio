@@ -104,6 +104,7 @@ func run() -> void:
 	verify_references(studio)
 	verify_snippets(studio)
 	verify_breadcrumbs(studio)
+	verify_locales(studio)
 	verify_completion(studio)
 	verify_scripts(studio)
 	verify_script_fixes(studio)
@@ -546,3 +547,14 @@ func verify_breadcrumbs(studio: Studio) -> void:
 	check(studio.crumbs.get_child_count() == 3, "Show the parent path")
 	studio.crumbs.get_child(1).pressed.emit()
 	check(studio.code.get_caret_line() == 1, "Navigate to parent")
+
+func verify_locales(studio: Studio) -> void:
+	var before := TranslationServer.get_locale()
+	var trans := Translation.new()
+	trans.locale = "ja"
+	trans.add_message("TITLE", "タイトル")
+	TranslationServer.get_or_add_domain(studio.preview_domain).add_translation(trans)
+	studio._load_text("", 'VStack:\n    Text("TITLE")\n')
+	studio.locale_menu.index_pressed.emit(2)
+	check(studio.preview._root.get_child(0).tr("TITLE") == "タイトル" and TranslationServer.get_locale() == before, "Localize only preview children")
+	studio.locale_menu.index_pressed.emit(0)
