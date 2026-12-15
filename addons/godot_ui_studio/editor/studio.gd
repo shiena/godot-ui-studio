@@ -12,6 +12,7 @@ const SIZES := [Vector2i(640, 360), Vector2i(360, 640), Vector2i(1280, 720)]
 var code := CodeEdit.new()
 var outline := Outline.new()
 var preview := Preview.new()
+var play := Button.new()
 var datasets := OptionButton.new()
 var _dataset := ""
 var inspector := VBoxContainer.new()
@@ -113,6 +114,11 @@ func _ready() -> void:
 	datasets.custom_minimum_size.x = 85 * EditorInterface.get_editor_scale()
 	datasets.item_selected.connect(_choose_dataset)
 	options.add_child(datasets)
+	play.text = "操作"
+	play.toggle_mode = true
+	play.tooltip_text = "プレビューで入力を試す。終了すると初期状態に戻ります。"
+	play.toggled.connect(_set_playing)
+	options.add_child(play)
 	canvas.add_child(preview)
 	preview.picked.connect(func(line): _select(line, true))
 	var fields := _pane(right, "プロパティ")
@@ -242,6 +248,9 @@ func _choose_conversion_target(scene_file: String) -> void:
 func _load_text(file: String, source: String) -> void:
 	path = file
 	_dataset = ""
+	play.set_pressed_no_signal(false)
+	play.text = "操作"
+	preview.set_interactive(false)
 	_crlf = source.contains("\r\n")
 	baseline = source
 	_conflict = false
@@ -333,6 +342,12 @@ func _caption() -> void:
 func _edited() -> void:
 	_caption()
 	debounce.start()
+
+func _set_playing(enabled: bool) -> void:
+	play.text = "停止" if enabled else "操作"
+	preview.set_interactive(enabled)
+	if not enabled:
+		_refresh()
 
 func _choose_dataset(index: int) -> void:
 	_dataset = datasets.get_item_text(index) if index > 0 else ""

@@ -24,6 +24,13 @@ func run() -> void:
 	check(studio.datasets.item_count == 4, "List named preview variants")
 	studio._choose_dataset(2)
 	check(studio.preview._root.get_node("UIState").get_value("hp") == 15 and not studio.is_dirty(), "Switch mock data without editing source")
+	var unchanged := studio._disk_text()
+	studio.play.button_pressed = true
+	var slider: HSlider = studio.preview._root.find_children("*", "HSlider", true, false)[0]
+	slider.value = 42
+	check(studio.preview._root.get_node("UIState").get_value("hp") == 42, "Exercise input in the preview")
+	studio.play.button_pressed = false
+	check(studio._disk_text() == unchanged and studio.preview._root.get_node("UIState").get_value("hp") == 15, "Stop restores the preview without writing back")
 	var converter := Studio.SceneConverter.new()
 	check(converter.convert_file("res://examples/panel.tscn") != "", "Convert stored layout properties in editor: " + converter.error)
 	var source := "VStack(spacing: 8):\r\n    Text(\"前 # \").font_size(20)  # keep\r\n    Button(\"後\")\r\n"
