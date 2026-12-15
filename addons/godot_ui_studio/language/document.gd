@@ -43,8 +43,8 @@ func parse(source: String) -> void:
 			_pos += 1
 			var section := {"type": _identifier(), "line": index, "indent": "", "body_indent": "", "props": {}, "block": false}
 			_header(section)
-			if section.type != "resource" or not section.block:
-				_fail("Expected a top-level @resource block.")
+			if section.type not in ["resource", "state"] or not section.block:
+				_fail("Unknown or incomplete directive.")
 				return
 			section.args = section.props
 			section.props = {}

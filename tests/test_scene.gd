@@ -6,6 +6,9 @@ const SOURCE := "res://examples/main_menu.gdui"
 var failures := 0
 
 func _initialize() -> void:
+	run.call_deferred()
+
+func run() -> void:
 	var compiler := Compiler.new()
 	var sample := FileAccess.get_file_as_string(SOURCE)
 	var preview := compiler.build(sample)
@@ -44,6 +47,7 @@ func _initialize() -> void:
 		var meter := custom.instantiate()
 		check(meter is Label and meter.get("amount") == 20, "Resolve named Control scripts")
 		meter.free()
+	verify_state()
 	verify_instances()
 	verify_exports()
 	verify_connections()
@@ -66,6 +70,42 @@ func _initialize() -> void:
 	if failures == 0:
 		print("PASS: DSL, source ranges, diagnostics, preview, import, scene export and signals")
 	quit(1 if failures else 0)
+
+func verify_state() -> void:
+	var compiler := Compiler.new()
+	var source := """@state:
+    hp: 80
+VStack:
+    HSlider:
+        value: bind(hp)
+    Text(bind(hp))
+"""
+	var packed := compiler.pack(source)
+	check(packed != null, compiler.doc.error)
+	if not packed:
+		return
+	var copy := on_disk(packed)
+	if not copy:
+		return
+	var view := copy.instantiate()
+	var state = view.get_node("UIState")
+	root.add_child(view)
+	check(view.get_node("Text").text == "80", "Bind initial state")
+	view.get_node("HSlider").value = 47
+	check(state.get_value("hp") == 47 and view.get_node("Text").text == "47.0", "Input updates other controls")
+	state.set_value("hp", 28)
+	check(view.get_node("HSlider").value == 28, "Script updates input")
+	state.reset()
+	check(state.get_value("hp") == 80, "Transient changes leave defaults intact")
+	view.free()
+
+func on_disk(scene: PackedScene) -> PackedScene:
+	var path := "user://ui_studio_%d.tscn" % Time.get_ticks_usec()
+	check(ResourceSaver.save(scene, path) == OK, "Save packed UI")
+	var saved := ResourceLoader.load(path, "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
+	DirAccess.remove_absolute(path)
+	check(saved != null, "Reload packed UI")
+	return saved
 
 func verify_instances() -> void:
 	var compiler := Compiler.new()

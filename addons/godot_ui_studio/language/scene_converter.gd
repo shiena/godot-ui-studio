@@ -54,6 +54,8 @@ func convert_scene(scene: PackedScene) -> String:
 		for p in state.get_node_property_count(index):
 			var key := str(state.get_node_property_name(index, p))
 			var value = state.get_node_property_value(index, p)
+			if key.begins_with("metadata/_gdui") or (value is Script and value == Compiler.UIState):
+				return _fail(path, "動的UIは元の .gdui で編集してください。")
 			var literal := _literal(value, path, key)
 			if error != "":
 				return ""

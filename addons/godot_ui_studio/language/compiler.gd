@@ -1,6 +1,7 @@
 @tool
 extends RefCounted
 
+const UIState = preload("../runtime/state.gd")
 const Document = preload("document.gd")
 const ALIASES := {"VStack": "VBoxContainer", "HStack": "HBoxContainer", "ZStack": "Control",
 	"Text": "Label", "Image": "TextureRect", "ScrollView": "ScrollContainer", "Grid": "GridContainer",
@@ -10,6 +11,7 @@ var doc := Document.new()
 var controls := {}
 var _resources := {}
 var _preview := true
+var _initial := {}
 var _exports: Array[Dictionary] = []
 var _signals: Array[Dictionary] = []
 var _scripts: Dictionary[Node, Script] = {}
@@ -21,16 +23,40 @@ func build(source: String, preview := true) -> Control:
 	_signals.clear()
 	_exports.clear()
 	_resources.clear()
+	_initial = {}
 	doc.parse(source)
 	if not doc.error.is_empty():
 		return null
 	for section in doc.sections:
-		_create_resource(section)
+		if section.type == "state":
+			if section.args or _initial or section.props.is_empty():
+				_error(section.line, "Expected one non-empty @state block.")
+				return null
+			for key in section.props:
+				var span: Dictionary = section.props[key]
+				var value = data_literal(span.raw)
+				if value == null or not key.is_valid_identifier():
+					_error(span.line, "Expected a named JSON state value.")
+					return null
+				_initial[key] = value
+		else:
+			_create_resource(section)
 		if not doc.error.is_empty():
 			return null
 	var root := _build_node(doc.root, null, null) as Control
 	if doc.error.is_empty():
 		_wire(root, preview)
+	if doc.error.is_empty() and _initial:
+		if root.has_node("UIState"):
+			_error(doc.root.line, "The name UIState is reserved for the state controller.")
+		else:
+			var state := UIState.new()
+			state.name = "UIState"
+			state.initial = _initial
+			root.add_child(state)
+			state.owner = root
+			if preview:
+				state.reset()
 	_scripts.clear()
 	if not doc.error.is_empty():
 		if root:
@@ -254,6 +280,16 @@ func _apply(control: Node, root: Control, key: String, span: Dictionary, propert
 		_error(span.line, "Unknown property '%s' on %s." % [key, control.get_class()])
 		return
 	var info: Dictionary = properties[path]
+	if raw.begins_with("bind(") and raw.ends_with(")"):
+		var state_key := raw.trim_prefix("bind(").trim_suffix(")").strip_edges()
+		var initial = _initial.get(state_key)
+		if initial == null or info.usage & PROPERTY_USAGE_SCRIPT_VARIABLE or (info.type != TYPE_STRING and not UIState.accepts(info.type, initial)):
+			_error(span.line, "Unknown or incompatible binding '%s' for '%s'." % [state_key, path])
+			return
+		var bindings: Dictionary = control.get_meta(&"_gdui_bindings", {})
+		bindings[path] = state_key
+		control.set_meta(&"_gdui_bindings", bindings)
+		return
 	var value = _value(raw, info)
 	if value == null:
 		_error(span.line, "Invalid value for '%s': %s" % [key, raw])
