@@ -51,7 +51,7 @@ def main(engine):
             'VStack:\n    Scene("res://examples/inventory.gdui")\n    StudioTestMeter(amount: 33)\n',
             encoding="utf-8",
         )
-        run(engine, project, ["--editor", "--import"], "PASS: inspector", "PASS: project path completion")
+        run(engine, project, ["--editor", "--import"], "PASS: inspector", "PASS: project path completion", "PASS: script navigation")
         run(engine, project, ["--script", "tests/test_scene.gd"], "PASS: DSL")
         run(engine, project, ["--quit-after", "5"])
         run(engine, project, ["--quit-after", "5", "res://examples/a_screen.gdui"])

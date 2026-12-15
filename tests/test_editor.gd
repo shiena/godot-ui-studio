@@ -90,9 +90,121 @@ func run() -> void:
 	check(studio.is_dirty() and FileAccess.get_file_as_string(tmp).ends_with("# external\r\n"), "Preserve both sides of a conflict")
 	DirAccess.remove_absolute(tmp)
 	verify_completion(studio)
+	verify_scripts(studio)
+	if failures == 0:
+		print("PASS: script navigation, native completion, synchronization and extraction")
 	studio.free()
 	if failures == 0:
 		print("PASS: inspector, undo, reorder, CRLF, save, reload and conflict detection")
+
+func verify_scripts(studio: Studio) -> void:
+	var code := studio.code
+	var resolver := code.completion
+	var source := FileAccess.get_file_as_string("res://examples/embedded.gdui").replace("\r\n", "\n")
+	var options := matches(resolver, 'Button().script(|)\n@script("A"):\n    extends Label\n@script("B"):\n    extends Button')
+	check(options.has("B") and not options.has("A"), "Complete compatible embedded scripts")
+	check("count" in matches(resolver, source.replace('("Count").script(CountButton)', '("Count").script(CountButton).cou|')), "Complete embedded exports")
+	check(matches(resolver, source.replace("count += 1", "Button().di|")).is_empty(), "No DSL suggestions inside scripts")
+	var file := "res://examples/script_edit_test.gdui"
+	var handle := FileAccess.open(file, FileAccess.WRITE)
+	handle.store_string(source)
+	handle.close()
+	studio._load_text(file, source)
+	var pos := Vector2i(code.get_line(1).find("CountButton") + 2, 1)
+	code._go_to(pos)
+	code._highlight_scripts()
+	check(code._marked == [6] and code.get_line_background_color(6).a > 0, "Highlight the declaration")
+	check(code._jump(code._reference(pos)) and code.get_caret_line() == 6, "Go to definition")
+	code._highlight_scripts()
+	check(code._marked == [1, 3], "Highlight all shared references")
+	check(code._back() and code._cursor() == pos, "Restore original line and column")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.ctrl_pressed = true
+	click.pressed = true
+	code.size = Vector2(740, 540)
+	code.set_line_as_first_visible(0)
+	# The headless editor has no rendered glyph rectangles during project import.
+	for x in range(0, int(code.size.x), 2):
+		click.position = Vector2(x, code.get_line_height() * 1.5)
+		if code.get_line_column_at_pos(click.position, false) == pos:
+			break
+	check(code.get_line_column_at_pos(click.position, false) == pos, "Locate the script reference in the editor")
+	code._gui_input(click)
+	check(code.get_caret_line() == 6 and code._back(), "Ctrl-click the script reference")
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.ctrl_pressed = false
+	code._gui_input(click)
+	check(code._menu_ref == "CountButton", "Open context menu on the correct script")
+	code._prepare_menu()
+	code._prepare_menu()
+	check(code._actions.item_count == 3, "Show script actions once on each context menu")
+	code._go_to(Vector2i.ZERO)
+	code._highlight_scripts()
+	check(code._marked.is_empty(), "Clear highlights outside scripts")
+	studio.outline.button_clicked.emit(studio._items[1], 0, 0, MOUSE_BUTTON_LEFT)
+	var editor := EditorInterface.get_script_editor()
+	var current := editor.get_current_script()
+	check(editor.is_visible_in_tree(), "Show the script editor when opening an embedded script")
+	check(current != null and current.resource_path.begins_with(Studio.ScriptWorkspace.CACHE), "Edit embedded script in Godot")
+	if current and current.resource_path.begins_with(Studio.ScriptWorkspace.CACHE):
+		var buffer: CodeEdit = editor.get_current_editor().get_base_editor()
+		check(buffer.get_line(0) == "extends Button", "Open unindented GDScript")
+		buffer.set_caret_line(buffer.get_line_count() - 1)
+		buffer.insert_text_at_caret("func example():\n\tself.disa")
+		buffer.request_code_completion(true)
+		var names := buffer.get_code_completion_options().map(func(option): return option.display_text)
+		check("disabled" in names, "Native Button completion in Godot's script editor")
+		buffer.cancel_code_completion()
+		buffer.undo()
+		buffer.set_caret_line(0)
+		buffer.set_caret_column(0)
+		buffer.insert_text_at_caret("# saved from the script editor\n")
+		editor.save_all_scripts()
+		studio.workspace.sync(studio, current.resource_path)
+		check(code.text.contains("    # saved from the script editor\n    extends Button") and code.text == FileAccess.get_file_as_string(file), "Sync a saved script back to its document")
+		editor.close_file(current.resource_path)
+		var saved := code.text
+		var mirror := FileAccess.open(current.resource_path, FileAccess.WRITE)
+		mirror.store_string("# second save\n" + current.source_code)
+		mirror.close()
+		code.text = saved.replace('Button("Add")', 'Button("Other")')
+		studio.workspace.poll(studio)
+		check(code.text.contains("Other") and code.text.contains("# second save") and studio.is_dirty(), "Merge into a dirty UI without losing unrelated edits")
+		check(FileAccess.get_file_as_string(file) == saved, "Keep unrelated edits unsaved")
+		studio.save_document()
+		var merged := code.text
+		mirror = FileAccess.open(current.resource_path, FileAccess.WRITE)
+		mirror.store_string("# third save\n" + current.source_code)
+		mirror.close()
+		code.text = merged.replace("# second save", "# changed in UI")
+		studio.workspace.poll(studio)
+		check(code.text.contains("# changed in UI") and FileAccess.get_file_as_string(file) == merged and studio.status.text.contains("自動統合できません"), "Preserve both versions when the same block changed")
+		studio._load_text(file, merged)
+		studio.workspace.poll(studio)
+		check(code.text.contains("# third save"), "Resume sync once the original block is restored")
+	var gd := "res://examples/extracted_count.gd"
+	studio._extract_id = "CountButton"
+	studio._extract_script(gd)
+	check(FileAccess.get_file_as_string(gd).contains("extends Button") and code.text.count(JSON.stringify(gd)) == 2 and not code.text.contains("CountButton"), "Extract shared script once")
+	code.undo()
+	check(code.text.contains('@script("CountButton")'), "Undo extraction in one step")
+	studio._load_text(file, FileAccess.get_file_as_string(file))
+	studio._create_script(0)
+	check(code.text.begins_with("VStack(spacing: 8).script(VStackScript):") and code.text.contains('@script("VStackScript"):\n    extends VBoxContainer'), "Create a script on an alias")
+	if editor.get_current_script():
+		editor.close_file(editor.get_current_script().resource_path)
+	code.undo()
+	check(not code.text.contains("VStackScript"), "Undo create in one step")
+	studio._load_text(file, 'Button().script("res://examples/count_button.gd")')
+	check(code._jump(code._reference(Vector2i(19, 0))), "Navigate an external script")
+	if editor.get_current_script():
+		check(editor.get_current_script().resource_path == "res://examples/count_button.gd", "Open the original external script")
+		editor.close_file(editor.get_current_script().resource_path)
+	else:
+		check(false, "Missing external script editor")
+	DirAccess.remove_absolute(gd)
+	DirAccess.remove_absolute(file)
 
 func verify_completion(studio: Studio) -> void:
 	var code := studio.code

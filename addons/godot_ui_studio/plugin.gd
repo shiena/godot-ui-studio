@@ -29,6 +29,7 @@ func _enter_tree() -> void:
 	dock.default_slot = EditorDock.DOCK_SLOT_MAIN_SCREEN
 	dock.available_layouts = EditorDock.DOCK_LAYOUT_MAIN_SCREEN | EditorDock.DOCK_LAYOUT_FLOATING
 	studio = Studio.new()
+	resource_saved.connect(_script_saved)
 	dock.add_child(studio)
 	add_dock(dock)
 	menu = FileMenu.new()
@@ -44,6 +45,10 @@ func _exit_tree() -> void:
 func _open_source(path: String) -> void:
 	dock.make_visible()
 	studio.open_document(path)
+
+func _script_saved(resource: Resource) -> void:
+	if resource is GDScript and is_instance_valid(studio):
+		studio.workspace.sync(studio, resource.resource_path)
 
 func _get_unsaved_status(for_scene: String) -> String:
 	if for_scene == "" and studio and studio.is_dirty():

@@ -1,6 +1,7 @@
 @tool
 extends VBoxContainer
 
+const ScriptWorkspace = preload("script_workspace.gd")
 const SourceEdit = preload("source_edit.gd")
 const Compiler = preload("../language/compiler.gd")
 const SceneConverter = preload("../language/scene_converter.gd")
@@ -10,6 +11,8 @@ const SAMPLE := "res://examples/main_menu.gdui"
 const TEMPLATE := "VStack(spacing: 12):\n    Text(\"Hello, Godot\").font_size(24)\n"
 const SIZES := [Vector2i(640, 360), Vector2i(360, 640), Vector2i(1280, 720)]
 
+var workspace := ScriptWorkspace.new()
+var _extract_id := ""
 var code := SourceEdit.new()
 var outline := Outline.new()
 var preview := Preview.new()
@@ -70,6 +73,7 @@ func _ready() -> void:
 	left.add_child(outline)
 	outline.item_selected.connect(_tree_selected)
 	outline.move_requested.connect(_move)
+	outline.button_clicked.connect(_script_clicked)
 	var rest := HSplitContainer.new()
 	rest.size_flags_horizontal = SIZE_EXPAND_FILL
 	split.add_child(rest)
@@ -82,6 +86,8 @@ func _ready() -> void:
 	code.indent_size = 4
 	code.text_changed.connect(_edited)
 	code.caret_changed.connect(_caret_changed)
+	code.edit_script_requested.connect(_edit_script)
+	code.extract_requested.connect(_choose_extraction)
 	var colors := CodeHighlighter.new()
 	var settings := EditorInterface.get_editor_settings()
 	var palette := "text_editor/theme/highlighting/"
@@ -178,12 +184,14 @@ func _choose(action: String) -> void:
 	dialog.file_mode = EditorFileDialog.FILE_MODE_OPEN_FILE if action == "open" else EditorFileDialog.FILE_MODE_SAVE_FILE
 	if action == "open":
 		dialog.filters = PackedStringArray(["*.gdui,*.tscn ; UI Studio / Godot Scene"])
+	elif action == "extract":
+		dialog.filters = PackedStringArray(["*.gd ; GDScript"])
 	elif action == "export":
 		dialog.filters = PackedStringArray(["*.tscn ; Godot Scene"])
 	else:
 		dialog.filters = PackedStringArray(["*.gdui ; UI Studio"])
 	dialog.current_dir = path.get_base_dir() if path != "" else "res://"
-	dialog.current_file = ""
+	dialog.current_file = _extract_id.to_snake_case() + ".gd" if action == "extract" else ""
 	if action == "export":
 		var stem := path.get_file().get_basename() if path != "" else "view"
 		if FileAccess.file_exists(dialog.current_dir.path_join(stem + ".tscn")):
@@ -210,6 +218,8 @@ func _file_selected(file: String) -> void:
 				save_document()
 			elif _write(file, _disk_text()):
 				_load_text(file, _disk_text())
+		"extract":
+			_extract_script(file)
 		"export":
 			if file.get_extension().to_lower() != "tscn":
 				status.text = "書き出し先には .tscn ファイルを指定してください。"
@@ -315,12 +325,13 @@ func _write(file: String, source: String) -> bool:
 	return true
 
 func _process(delta: float) -> void:
-	if not is_visible_in_tree() or path == "":
-		return
 	_watch_time += delta
 	if _watch_time < 1:
 		return
 	_watch_time = 0
+	workspace.poll(self)
+	if not is_visible_in_tree() or path == "":
+		return
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file:
 		var content := file.get_as_text()
@@ -403,10 +414,82 @@ func _branch(node: Dictionary, parent: TreeItem) -> void:
 	item.set_text(0, caption)
 	item.set_tooltip_text(0, caption)
 	item.set_metadata(0, node.line)
+	if node.props.has("script"):
+		item.add_button(0, get_theme_icon("Script", "EditorIcons"), 0, false, "スクリプトを編集　" + node.props.script.raw)
 	_items[node.line] = item
 	_nodes[node.line] = node
 	for child in node.children:
 		_branch(child, item)
+
+func _script_clicked(item: TreeItem, _column: int, _id: int, mouse: int) -> void:
+	if mouse == MOUSE_BUTTON_LEFT and code.text == _compiled:
+		_edit_script(_nodes[item.get_metadata(0)].props.script.raw)
+
+func _edit_script(ref: String) -> void:
+	if ref.begins_with('"'):
+		var file = JSON.parse_string(ref)
+		if file is String and file.begins_with("res://") and ResourceLoader.exists(file, "Script"):
+			var script := load(file) as Script
+			if script:
+				ScriptWorkspace.open_script(script)
+				return
+		status.text = "スクリプトを開けません　" + ref
+		return
+	if not path.begins_with("res://"):
+		status.text = "先にプロジェクト内に .gdui を保存してください。"
+		return
+	var doc := Compiler.Document.new()
+	doc.parse(code.text)
+	if doc.scripts.has(ref):
+		var error := workspace.edit(path, doc.scripts[ref])
+		if error:
+			status.text = error
+
+func _choose_extraction(id: String) -> void:
+	_extract_id = id
+	_choose("extract")
+
+func _extract_script(file: String) -> void:
+	if not file.begins_with("res://") or file.get_extension() != "gd" or FileAccess.file_exists(file):
+		status.text = "プロジェクト内で未使用の .gd ファイル名を指定してください。"
+		return
+	var doc := Compiler.Document.new()
+	doc.parse(code.text)
+	var block: Dictionary = doc.scripts.get(_extract_id, {})
+	if doc.error or not block:
+		status.text = "定義を確認してください　" + _extract_id
+		return
+	if not _write(file, block.source):
+		return
+	var lines := code.text.split("\n")
+	for ref in doc.references:
+		if ref.raw == _extract_id:
+			lines[ref.line] = lines[ref.line].left(ref.start) + JSON.stringify(file) + lines[ref.line].substr(ref.end)
+	for i in range(block.last, block.line - 1, -1):
+		lines.remove_at(i)
+	var last := code.get_line_count() - 1
+	_replace(0, 0, last, code.get_line(last).length(), "\n".join(lines))
+	_refresh()
+
+func _create_script(line: int) -> void:
+	if code.text != _compiled or not _nodes.has(line):
+		return
+	var node: Dictionary = _nodes[line]
+	var base: String = Compiler.ALIASES.get(node.type, node.type)
+	var stem := str(node.type) + "Script"
+	var id := stem
+	var suffix := 2
+	while _compiler.doc.scripts.has(id):
+		id = stem + str(suffix)
+		suffix += 1
+	var last := code.get_line_count() - 1
+	var end := code.get_line(last).length()
+	code.begin_complex_operation()
+	_replace(last, end, last, end, '\n\n@script("%s"):\n    extends %s\n' % [id, base])
+	_replace(line, node.header_end, line, node.header_end, ".script(" + id + ")")
+	code.end_complex_operation()
+	_refresh()
+	_edit_script(id)
 
 func _caret_changed() -> void:
 	if not _syncing and _compiler and _compiled == code.text:
@@ -440,6 +523,10 @@ func _clear_fields() -> void:
 func _fields(line: int) -> void:
 	_clear_fields()
 	var node: Dictionary = _nodes[line]
+	if node.props.has("script"):
+		_button(inspector, "スクリプトを編集", _edit_script.bind(node.props.script.raw))
+	elif ClassDB.is_parent_class(Compiler.ALIASES.get(node.type, node.type), "Node"):
+		_button(inspector, "スクリプトを埋め込む", _create_script.bind(line))
 	for key: String in node.props:
 		var span: Dictionary = node.props[key]
 		var label := Label.new()

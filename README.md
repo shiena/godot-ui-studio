@@ -57,6 +57,34 @@ Use `script: "res://…"` or `.script("res://…")` on any control. The script m
 
 The [button script](examples/count_button.gd) changes its own text in `_pressed()`. The shorthand `.pressed(count_up)` calls `count_up()` on the [root](examples/main_menu.gd). You can also declare a registered GDScript class directly, for example `HealthBar` if your project defines `class_name HealthBar` on a Control. Set exported properties and connect custom signals by name.
 
+### Embed GDScript
+
+Define a named `@script` at the top level, before or after the UI. Use the unquoted name in `.script(CountButton)` or `script: CountButton`. Each name must be a unique identifier in the file. The two buttons below share one script and keep separate counters.
+
+```text
+VStack:
+    Button("Count").script(CountButton)
+    HStack:
+        Button("Add").script(CountButton)
+
+@script("CountButton"):
+    extends Button
+
+    @export var count := 0
+
+    func _pressed() -> void:
+        count += 1
+        text = str(count)
+```
+
+To create a script, select a node and click **スクリプトを埋め込む** (Embed script). Click the script icon in the hierarchy to edit the body without the outer indentation and use Godot’s GDScript completion. Save the script to update its block. If the UI has other unsaved edits, save the `.gdui` file as well.
+
+- Place the caret on a script reference to highlight its definition. Place it on the name in the definition to highlight every reference. **F12** or **Ctrl+click** jumps to the definition or opens an external script. **Alt+Left** returns from an in-file jump.
+- Right-click the definition or a reference and choose **スクリプト → 外部スクリプトに保存…** to extract a new `.gd` file and update all references. Undo restores the source and leaves the new file on disk.
+- UI Studio edits a working copy under `.godot/ui_studio/`. If both editors change the same block, UI Studio keeps both versions and reports the working path. Review that copy before clearing the cache. Use `res://` paths for dependencies. Scene-specific node completion can differ because the working copy is separate from the scene.
+
+Exporting the [example with two scripts](examples/embedded.gdui) creates one built-in GDScript resource per referenced definition. Converting the scene back preserves shared references. Unreferenced definitions stay in the original `.gdui`.
+
 ### Connect signals
 
 Use a JSON object to target a node by its path from the scene root. Use an array for multiple handlers. This button changes one label and hides the other once.
