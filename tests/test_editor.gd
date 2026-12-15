@@ -13,12 +13,14 @@ func run() -> void:
 	var packed := Studio.Compiler.new().pack("""Label:
     script: "res://tests/meter.gd"
     amount: 12
+    labels: ["ATK"]
+    stats: {"atk": 12}
     changed: display
 """)
 	check(packed != null and packed.get_state().get_connection_count() == 1, "Pack custom signals in the editor")
 	if packed:
 		var instance := packed.instantiate()
-		check(instance.get("amount") == 12, "Pack exported values in the editor")
+		check(instance.get("amount") == 12 and instance.get("labels").size() == 1 and instance.get("stats").get("atk") == 12, "Pack exported values in the editor")
 		instance.free()
 	studio.open_document("res://examples/inventory.gdui")
 	check(studio.datasets.item_count == 4, "List named preview variants")

@@ -41,6 +41,8 @@ func run() -> void:
 		if bad:
 			bad.free()
 
+	var wrong_type := compiler.pack("StudioTestMeter(labels: [123])")
+	check(wrong_type == null and compiler.doc.error.contains("labels"), "Reject incompatible typed exports")
 	var custom := compiler.pack("StudioTestMeter(amount: 20)")
 	check(custom != null, compiler.doc.error)
 	if custom:
@@ -196,6 +198,8 @@ func verify_exports() -> void:
 	var source := """VStack:
     Label:
         amount: 42
+        labels: ["HP", "MP"]
+        stats: {"hp": 42}
         bounds: Rect2(1, 2, 3, 4)
         tags: ["HP", "MP"]
         values: {"numbers": [3, 5]}
@@ -213,7 +217,7 @@ func verify_exports() -> void:
 	if not packed:
 		return
 	var converter := SceneConverter.new()
-	var converted := converter.convert_scene(packed)
+	var converted := converter.convert_scene(on_disk(packed))
 	check(converted != "", converter.error)
 	var copy := compiler.pack(converted)
 	check(copy != null, compiler.doc.error)
@@ -221,6 +225,7 @@ func verify_exports() -> void:
 		var view := copy.instantiate()
 		var meter = view.get_child(0)
 		check(meter.bounds == Rect2(1, 2, 3, 4) and meter.tags == PackedStringArray(["HP", "MP"]) and meter.values.numbers[1] == 5, "Structured property values")
+		check(meter.labels.size() == 2 and meter.stats.get("hp") == 42, "Keep typed script collections")
 		meter.changed.emit(meter.amount)
 		check(meter.text == "42", "Custom signals and exported properties survive conversion")
 		view.free()

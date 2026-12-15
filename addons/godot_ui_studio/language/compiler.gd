@@ -414,7 +414,7 @@ func _apply(control: Node, root: Control, key: String, span: Dictionary, propert
 		_error(span.line, "Invalid value for '%s': %s" % [key, raw])
 		return
 	if info.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
-		_exports.append({"node": control, "path": path, "value": value})
+		_exports.append({"node": control, "path": path, "value": value, "line": span.line})
 	else:
 		control.set(path, value)
 
@@ -450,10 +450,34 @@ func _string_value(raw: String) -> Variant:
 		return json.data
 	return null
 
+static func is_same_or_equal(actual: Variant, expected: Variant) -> bool:
+	return typeof(actual) == typeof(expected) and actual == expected
+
+# Godot encodes typed script containers as "type:hint" or "key:hint;value:hint".
+func _typed_collection(data: Variant, hint: String) -> Variant:
+	var fields := hint.split(";")
+	if fields.size() != (1 if data is Array else 2):
+		return null
+	var types: Array[int] = []
+	for field in fields:
+		var id := field.get_slice(":", 0).get_slice("/", 0)
+		if not id.is_valid_int() or id.to_int() not in [TYPE_NIL, TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_STRING, TYPE_ARRAY, TYPE_DICTIONARY]:
+			return null
+		types.append(id.to_int())
+	for item in data:
+		if types[0] != TYPE_NIL and typeof(item) != types[0]:
+			return null
+		if data is Dictionary and types[1] != TYPE_NIL and typeof(data[item]) != types[1]:
+			return null
+	if data is Array:
+		return Array(data, types[0], &"", null)
+	return Dictionary(data, types[0], &"", null, types[1], &"", null)
+
 func _value(raw: String, info: Dictionary) -> Variant:
 	match int(info.type):
 		TYPE_STRING, TYPE_STRING_NAME, TYPE_NODE_PATH:
-			return _string_value(raw)
+			var literal = _string_value(raw)
+			return type_convert(literal, info.type) if literal is String else null
 		TYPE_BOOL:
 			if raw in ["true", "false"]:
 				return raw == "true"
@@ -475,6 +499,8 @@ func _value(raw: String, info: Dictionary) -> Variant:
 		TYPE_DICTIONARY, TYPE_ARRAY, TYPE_PACKED_STRING_ARRAY, TYPE_PACKED_FLOAT32_ARRAY, TYPE_PACKED_FLOAT64_ARRAY, TYPE_PACKED_BYTE_ARRAY, TYPE_PACKED_INT32_ARRAY, TYPE_PACKED_INT64_ARRAY:
 			var data = data_literal(raw)
 			if typeof(data) == info.type:
+				if info.hint == PROPERTY_HINT_TYPE_STRING:
+					return _typed_collection(data, info.hint_string)
 				return data
 			if data is Array and info.type != TYPE_DICTIONARY:
 				for entry in data:
@@ -592,6 +618,9 @@ func _wire(root: Control, preview: bool) -> void:
 		control.set_script(_scripts[control])
 	for entry in _exports:
 		entry.node.set(entry.path, entry.value)
+		if not is_same_or_equal(entry.node.get(entry.path), entry.value):
+			_error(entry.line, "The script did not retain the value of '%s'." % entry.path)
+			return
 	for binding in _signals:
 		var result: Error = binding.control.connect(binding.signal, binding.callback, binding.flags)
 		if result != OK:

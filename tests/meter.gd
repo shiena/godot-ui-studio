@@ -3,6 +3,8 @@ extends Label
 
 signal changed(amount: int)
 
+@export var labels: Array[String] = []
+@export var stats: Dictionary[String, int] = {}
 @export var bounds := Rect2()
 @export var tags := PackedStringArray()
 @export var values := {}
