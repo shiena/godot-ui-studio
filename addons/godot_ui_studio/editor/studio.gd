@@ -1101,6 +1101,10 @@ func _command(action: String) -> void:
 	if code.has_selection() and code.get_selection_to_column() == 0:
 		last -= 1
 	first = change.doc.owners.get(first, first)
+	if action == "state":
+		var source := change.extract_state(code._cursor())
+		_apply_source(source, change.error, first)
+		return
 	if action == "component":
 		if not change.nodes.has(first) or change.parents[first] < 0:
 			status.text = "切り出す子ノードを選択してください。"

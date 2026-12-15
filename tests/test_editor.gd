@@ -111,6 +111,7 @@ func run() -> void:
 	verify_duplicate(studio)
 	verify_component(studio)
 	verify_embed_file(studio)
+	verify_state_extraction(studio)
 	verify_completion(studio)
 	verify_scripts(studio)
 	verify_script_fixes(studio)
@@ -617,3 +618,13 @@ func verify_embed_file(studio: Studio) -> void:
 	check(studio.code.text.count("@script") == 1 and studio.code.text.count("script(ButtonScript)") == 2 and "func _pressed" in studio.code.text, "Embed shared external scripts once")
 	studio.code.undo()
 	check(studio.code.text == src, "Restore shared paths on undo")
+
+func verify_state_extraction(studio: Studio) -> void:
+	studio._load_text("", 'Text("Health")')
+	studio.code._go_to(Vector2i(7, 0))
+	studio._command("state")
+	check('text_text: "Health"' in studio.code.text and 'Text(bind(text_text))' in studio.code.text, "Bind literal and create state")
+	studio._load_text("", '@state:\n    text_text: "X"\nText("Y")')
+	studio.code._go_to(Vector2i(6, 2))
+	studio._command("state")
+	check('text_text_2: "Y"' in studio.code.text, "Keep existing keys")

@@ -263,3 +263,32 @@ func component(first: int) -> String:
 		return fail("単独で利用できないため切り出せません　" + compiler.doc.error)
 	root.free()
 	return source
+
+func extract_state(pos: Vector2i) -> String:
+	var row: int = doc.owners.get(pos.y, -1)
+	if nodes.has(row):
+		var node: Dictionary = nodes[row]
+		for key in node.props:
+			var prop: Dictionary = node.props[key]
+			if pos.y != prop.line or pos.x < prop.start or pos.x > prop.end:
+				continue
+			if key in ["script", "name", "scene", "groups"] or Compiler.data_literal(prop.raw) == null:
+				break
+			var state := {}
+			for section in doc.sections:
+				if section.type == "state":
+					state = section
+			var stem: String = (node.type + "_" + key).to_snake_case().replace("/", "_")
+			var id := stem
+			var counter := 2
+			while state and state.props.has(id):
+				id = (stem + str(counter)).to_snake_case()
+				counter += 1
+			lines[pos.y] = lines[pos.y].left(prop.start) + "bind(" + id + ")" + lines[pos.y].substr(prop.end)
+			var entry: String = id + ": " + prop.raw
+			if state:
+				lines.insert(state.line + 1, state.body_indent + entry)
+			else:
+				lines.insert(doc.root.line, "@state:\n    " + entry + "\n")
+			return "\n".join(lines)
+	return fail("バインドする固定値にカーソルを合わせてください。")
