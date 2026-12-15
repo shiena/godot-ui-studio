@@ -61,6 +61,7 @@ func _leave() -> void:
 func display(root: Control, controls: Dictionary) -> void:
 	_selected = null
 	_highlight.hide()
+	queue_redraw()
 	if _root:
 		viewport.remove_child(_root)
 		_root.queue_free()
@@ -75,9 +76,12 @@ func select(line: int) -> void:
 	_highlight.visible = not interactive and is_instance_valid(_selected) and _selected.is_visible_in_tree()
 
 func _process(_delta: float) -> void:
-	if is_instance_valid(_selected) and _highlight.visible:
+	if _highlight.visible and (not is_instance_valid(_selected) or not _selected.is_visible_in_tree()):
+		_highlight.hide()
+		queue_redraw()
+	if _highlight.visible:
 		var rect := _selected.get_global_rect()
-		if guides:
+		if guides and (_highlight.position != rect.position or _highlight.size != rect.size):
 			queue_redraw()
 		_highlight.position = rect.position
 		_highlight.size = rect.size

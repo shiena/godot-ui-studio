@@ -607,7 +607,11 @@ func _clear_error() -> void:
 func _edited() -> void:
 	_clear_error()
 	_caption()
-	debounce.start()
+	if code._literal:
+		if debounce.is_stopped() or debounce.time_left > 0.05:
+			debounce.start(0.05)
+	else:
+		debounce.start(0.18)
 
 func _set_playing(enabled: bool) -> void:
 	play.text = "停止" if enabled else "操作"

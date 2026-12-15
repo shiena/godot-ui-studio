@@ -384,6 +384,8 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventMouse and _edit_mouse(event):
 		get_viewport().set_input_as_handled()
 		return
+	if _literal and event is InputEventKey and event.pressed and has_focus():
+		_end_literal()
 	if not has_focus() or not event is InputEventKey or not event.pressed or event.echo:
 		return
 	if event.keycode == KEY_F and event.alt_pressed and event.shift_pressed:
@@ -513,7 +515,8 @@ func _drag_number(dx: float) -> void:
 	if raw.is_valid_int():
 		_change_literal(str(raw.to_int() + delta))
 	else:
-		_change_literal(String.num(raw.to_float() + delta * 0.01, 6))
+		var value := String.num(raw.to_float() + delta * 0.01, maxi(2, raw.get_slice(".", 1).length()))
+		_change_literal(raw if not delta else value + (".0" if "." not in value else ""))
 
 func _edit_mouse(event: InputEventMouse) -> bool:
 	if _picker_popup and _picker_popup.visible:
