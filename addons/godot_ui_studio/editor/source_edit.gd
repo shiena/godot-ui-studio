@@ -32,6 +32,7 @@ var _menu_ref := ""
 var _actions := PopupMenu.new()
 
 var completion := Completion.new()
+var hints := Completion.new()
 var _delay := Timer.new()
 var _version := -1
 var _position := Vector2i(-1, -1)
@@ -235,6 +236,9 @@ func _get_tooltip(at_position: Vector2) -> String:
 		if issue.unused:
 			return "このスクリプトは参照されていません。シーンへの書き出し時に除外されます。"
 		return "「%s」は未定義です。電球をクリックするか Ctrl+. で作成できます。" % issue.id
+	var pos := get_line_column_at_pos(at_position, false, false)
+	if pos.y >= 0 and pos.x >= 0 and at_position.x > get_total_gutter_width():
+		return hints.help_at(text, pos.y, pos.x)
 	return ""
 
 func _gutter_action(line: int, gutter: int) -> void:

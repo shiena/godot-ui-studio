@@ -91,6 +91,7 @@ func run() -> void:
 	DirAccess.remove_absolute(tmp)
 	verify_folds(studio)
 	verify_diagnostics(studio)
+	verify_hover(studio)
 	verify_completion(studio)
 	verify_scripts(studio)
 	verify_script_fixes(studio)
@@ -400,3 +401,9 @@ func verify_diagnostics(studio: Studio) -> void:
 	check(studio.code._cursor() == Vector2i(4, 1) and not studio.code.is_line_folded(0), "Click error to reveal source")
 	studio._load_text("", "Label:")
 	check(studio._error_pos.y == -1, "Clear stale diagnostics")
+
+func verify_hover(studio: Studio) -> void:
+	var hints := studio.code.hints
+	var info := hints.help_at("Button().disabled(true)", 0, 12)
+	check("bool" in info and "無効" in info and "false" in info, "Explain property type, default and use")
+	check(not hints.help_at('Text("disabled")', 0, 9), "No hover on ordinary strings")

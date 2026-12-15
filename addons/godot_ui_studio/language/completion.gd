@@ -473,7 +473,11 @@ func _properties(info: Dictionary, modifier: bool) -> void:
 			var limits := str(p.hint_string).split(",")
 			if limits.size() >= 2:
 				detail += "\n範囲  %s … %s%s" % [limits[0], limits[1], " +" if "or_greater" in limits else ""]
-		elif not DOCS.has(key) and p.has("name") and not p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
+		if p.get("usage", 0) & PROPERTY_USAGE_SCRIPT_VARIABLE and info.script:
+			var initial = info.script.get_property_default_value(key)
+			if initial != null and not initial is Object:
+				detail += "\n既定値  " + var_to_str(initial).left(50)
+		elif p.has("name") and not "/" in str(p.name):
 			var value = ClassDB.class_get_property_default_value(info.type, p.name)
 			if value != null and not value is Object:
 				detail += "\n既定値  " + var_to_str(value).replace("\n", " ").left(50)
@@ -698,3 +702,23 @@ func _scan(directory: EditorFileSystemDirectory) -> void:
 				_script_bases[path] = base
 	for index in directory.get_subdir_count():
 		_scan(directory.get_subdir(index))
+
+func describe_line(source: String, row: int) -> Dictionary:
+	suggest(source, row, 0)
+	if not _in_script:
+		for node in _nodes:
+			if node.line == row:
+				return _describe(node)
+	return {}
+
+func help_at(source: String, row: int, column: int) -> String:
+	var line := source.get_slice("\n", row)
+	if column < 0 or column >= line.length() or not _word(line[column]):
+		return ""
+	while column < line.length() and _word(line[column]):
+		column += 1
+	var choices := suggest(source, row, column)
+	for choice in choices:
+		if choice.key == _prefix or choice.key == _prefix.to_snake_case():
+			return choice.help
+	return ""
