@@ -1093,6 +1093,13 @@ func _command(action: String) -> void:
 	if code.has_selection() and code.get_selection_to_column() == 0:
 		last -= 1
 	first = change.doc.owners.get(first, first)
+	if action == "duplicate":
+		var copy := change.duplicate_node(first)
+		if copy:
+			_apply_source(copy, "", change.nodes[first].last + 1)
+		else:
+			status.text = change.error
+		return
 	var result := change.container(first, last, action)
 	_apply_source(result, change.error, first)
 

@@ -216,3 +216,26 @@ func _spacing(text: String) -> String:
 		space = ch in [",", ":"]
 		quoted = ch == '"'
 	return output
+
+func duplicate_node(first: int) -> String:
+	if not nodes.has(first) or parents[first] < 0:
+		return fail("複製する子ノードを選択してください。")
+	var node: Dictionary = nodes[first]
+	var copy := lines.slice(first, node.last + 1)
+	if node.props.has("name"):
+		var prop: Dictionary = node.props.name
+		var name = JSON.parse_string(prop.raw)
+		if not name is String:
+			return fail("固定のノード名だけを複製できます。")
+		var id := 2
+		var used := []
+		for sibling in nodes[parents[first]].children:
+			used.append(JSON.parse_string(sibling.props.name.raw) if sibling.props.has("name") else sibling.type)
+		while name + str(id) in used:
+			id += 1
+		var tokens := symbols()
+		tokens.sort_custom(func(a, b): return a.start > b.start)
+		for token in tokens:
+			if token.kind == "node" and token.id == str(first) and token.row >= first and token.row <= node.last:
+				copy[token.row - first] = copy[token.row - first].insert(token.end, str(id))
+	return splice(node.last + 1, node.last, copy)

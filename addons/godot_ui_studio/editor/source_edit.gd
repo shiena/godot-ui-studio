@@ -92,6 +92,7 @@ func _ready() -> void:
 	add_command("format", "ソースを整形　Shift+Alt+F")
 	add_command("references", "参照を一覧表示　Shift+F12")
 	add_command("rename", "名前を変更　F2")
+	add_command("duplicate", "子ツリーを複製")
 	add_command("unwrap", "コンテナを解除")
 	add_command("switch", "縦と横を切り替え")
 	_actions.id_pressed.connect(_menu_command)

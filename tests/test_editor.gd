@@ -108,6 +108,7 @@ func run() -> void:
 	verify_theme_override(studio)
 	verify_temporary_state(studio)
 	verify_png(studio)
+	verify_duplicate(studio)
 	verify_completion(studio)
 	verify_scripts(studio)
 	verify_script_fixes(studio)
@@ -590,3 +591,11 @@ func verify_png(studio: Studio) -> void:
 	studio._action = "png"
 	studio._file_selected("res://invalid.gdui")
 	check(studio.status.text.contains("PNG"), "Prevent overwriting non-PNG files")
+
+func verify_duplicate(studio: Studio) -> void:
+	studio._load_text("", 'VStack:\n    HStack().name("Row"):\n        Button("Copy")')
+	studio._select(1, true)
+	studio._command("duplicate")
+	check(studio._nodes.size() == 5 and 'name("Row2")' in studio.code.text, "Duplicate a named subtree with a fresh name")
+	studio.code.undo()
+	check(not "Row2" in studio.code.text, "Undo subtree duplication")
