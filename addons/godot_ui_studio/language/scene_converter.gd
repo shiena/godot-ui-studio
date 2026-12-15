@@ -105,8 +105,12 @@ func _literal(value: Variant) -> String:
 	match typeof(value):
 		TYPE_STRING, TYPE_STRING_NAME, TYPE_NODE_PATH:
 			return JSON.stringify(str(value))
-		TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_VECTOR2, TYPE_VECTOR2I, TYPE_COLOR:
+		TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_VECTOR2, TYPE_VECTOR2I, TYPE_COLOR, TYPE_RECT2, TYPE_RECT2I, TYPE_VECTOR3, TYPE_VECTOR3I, TYPE_VECTOR4, TYPE_VECTOR4I, TYPE_QUATERNION, TYPE_PLANE, TYPE_TRANSFORM2D, TYPE_AABB, TYPE_BASIS, TYPE_TRANSFORM3D:
 			return var_to_str(value)
+		TYPE_ARRAY, TYPE_DICTIONARY:
+			return Compiler.encode_data(value)
+		TYPE_PACKED_STRING_ARRAY, TYPE_PACKED_FLOAT32_ARRAY, TYPE_PACKED_FLOAT64_ARRAY, TYPE_PACKED_BYTE_ARRAY, TYPE_PACKED_INT32_ARRAY, TYPE_PACKED_INT64_ARRAY:
+			return Compiler.encode_data(Array(value))
 		TYPE_OBJECT:
 			if value is Resource and value.resource_path.begins_with("res://") and not value.is_built_in():
 				return JSON.stringify(value.resource_path)

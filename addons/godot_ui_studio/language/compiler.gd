@@ -223,6 +223,31 @@ func _value(raw: String, info: Dictionary) -> Variant:
 		TYPE_FLOAT:
 			if raw.is_valid_float():
 				return raw.to_float()
+		TYPE_DICTIONARY, TYPE_ARRAY, TYPE_PACKED_STRING_ARRAY, TYPE_PACKED_FLOAT32_ARRAY, TYPE_PACKED_FLOAT64_ARRAY, TYPE_PACKED_BYTE_ARRAY, TYPE_PACKED_INT32_ARRAY, TYPE_PACKED_INT64_ARRAY:
+			var data = data_literal(raw)
+			if typeof(data) == info.type:
+				return data
+			if data is Array and info.type != TYPE_DICTIONARY:
+				for entry in data:
+					if info.type == TYPE_PACKED_STRING_ARRAY and not entry is String:
+						return null
+					if info.type != TYPE_PACKED_STRING_ARRAY and not (entry is int or entry is float):
+						return null
+				var converted = type_convert(data, info.type)
+				if Array(converted) == data:
+					return converted
+		TYPE_RECT2, TYPE_RECT2I, TYPE_VECTOR3, TYPE_VECTOR3I, TYPE_VECTOR4, TYPE_VECTOR4I, TYPE_QUATERNION, TYPE_PLANE, TYPE_TRANSFORM2D, TYPE_AABB, TYPE_BASIS, TYPE_TRANSFORM3D:
+			var prefix := type_string(info.type) + "("
+			if not raw.begins_with(prefix) or not raw.ends_with(")"):
+				return null
+			var numbers := raw.trim_prefix(prefix).trim_suffix(")").split(",")
+			var counts := {TYPE_VECTOR3:3, TYPE_VECTOR3I:3, TYPE_TRANSFORM2D:6, TYPE_AABB:6, TYPE_BASIS:9, TYPE_TRANSFORM3D:12}
+			if numbers.size() != counts.get(info.type, 4):
+				return null
+			for number in numbers:
+				if not number.strip_edges().is_valid_float():
+					return null
+			return str_to_var(raw)
 		TYPE_VECTOR2, TYPE_VECTOR2I:
 			var constructor := "Vector2(" if info.type == TYPE_VECTOR2 else "Vector2i("
 			if raw.begins_with(constructor) and raw.ends_with(")"):

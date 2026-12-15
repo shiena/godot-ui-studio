@@ -3,6 +3,9 @@ extends Label
 
 signal changed(amount: int)
 
+@export var bounds := Rect2()
+@export var tags := PackedStringArray()
+@export var values := {}
 @export var amount := 0
 
 func display(value: int) -> void:

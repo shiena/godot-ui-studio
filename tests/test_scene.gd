@@ -70,6 +70,9 @@ func verify_exports() -> void:
 	var source := """VStack:
     Label:
         amount: 42
+        bounds: Rect2(1, 2, 3, 4)
+        tags: ["HP", "MP"]
+        values: {"numbers": [3, 5]}
         script: "res://tests/meter.gd"
         changed: {"method":"display","target":"Label"}
 """
@@ -91,6 +94,7 @@ func verify_exports() -> void:
 	if copy:
 		var view := copy.instantiate()
 		var meter = view.get_child(0)
+		check(meter.bounds == Rect2(1, 2, 3, 4) and meter.tags == PackedStringArray(["HP", "MP"]) and meter.values.numbers[1] == 5, "Structured property values")
 		meter.changed.emit(meter.amount)
 		check(meter.text == "42", "Custom signals and exported properties survive conversion")
 		view.free()
