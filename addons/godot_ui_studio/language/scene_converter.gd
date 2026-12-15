@@ -23,7 +23,7 @@ func convert_scene(scene: PackedScene) -> String:
 	_visiting.clear()
 	var state := scene.get_state()
 	if state.get_node_count() == 0 or state.get_base_scene_state():
-		error = "空のシーンと継承シーンは変換できません。"
+		error = ".　空のシーンと継承シーンは変換できません。"
 		return ""
 	var nodes := {}
 	for index in state.get_node_count():
@@ -53,6 +53,8 @@ func convert_scene(scene: PackedScene) -> String:
 			props["full_rect"] = "false"
 		for p in state.get_node_property_count(index):
 			var key := str(state.get_node_property_name(index, p))
+			if key in ["name", "groups", "full_rect"] or key in props or key == "spacing" or key.begins_with("on_") or key.to_snake_case() != key:
+				return _fail(path, "プロパティ名「%s」を保持できません。" % key)
 			var value = state.get_node_property_value(index, p)
 			if key.begins_with("metadata/_gdui") or (value is Script and value == Compiler.UIState):
 				return _fail(path, "動的UIは元の .gdui で編集してください。")
@@ -78,17 +80,19 @@ func convert_scene(scene: PackedScene) -> String:
 		var flags := state.get_connection_flags(index)
 		if not nodes.has(path) or not nodes.has(target) or not flags & Object.CONNECT_PERSIST:
 			return _fail(path, "シグナル「%s」の接続先またはフラグに対応していません。" % key)
+		if key.to_snake_case() != key or key.begins_with("on_") or key == "spacing":
+			return _fail(path, "シグナル名「%s」を保持できません。" % key)
 		if nodes[path].props.has(key):
 			return _fail(path, "シグナル「%s」がプロパティと重複しています。" % key)
 		var spec := {"method": str(state.get_connection_method(index))}
 		if target != ".":
-			spec.target = target
+			spec["target"] = target
 		if flags != Object.CONNECT_PERSIST:
-			spec.flags = flags
+			spec["flags"] = flags
 		if state.get_connection_binds(index):
-			spec.bind = state.get_connection_binds(index)
+			spec["bind"] = state.get_connection_binds(index)
 		if state.get_connection_unbinds(index):
-			spec.unbind = state.get_connection_unbinds(index)
+			spec["unbind"] = state.get_connection_unbinds(index)
 		connections.get_or_add(path, {}).get_or_add(key, []).append(spec)
 	for path in connections:
 		for key in connections[path]:
@@ -112,8 +116,54 @@ func convert_scene(scene: PackedScene) -> String:
 	var preview := compiler.build(source)
 	if not preview:
 		return _fail(paths[compiler.doc.error_line], compiler.doc.error)
+	_check_values(state, preview, compiler)
 	preview.free()
-	return source
+	return source if error.is_empty() else ""
+
+# Check what the engine accepted, including values adjusted by native setters.
+func _check_values(state: SceneState, preview: Control, compiler: Compiler) -> void:
+	for index in state.get_node_count():
+		var path := state.get_node_path(index)
+		var node := preview.get_node_or_null(path)
+		if not node or node.name != state.get_node_name(index):
+			_fail(str(path), "ノード名またはパスを保持できません。")
+			return
+		for p in state.get_node_property_count(index):
+			var key := state.get_node_property_name(index, p)
+			if key == &"script":
+				continue
+			var original = state.get_node_property_value(index, p)
+			var value = node.get(key)
+			for entry in compiler._exports:
+				if entry.node == node and entry.path == key:
+					value = entry.value
+					break
+			if not _same_value(original, value):
+				_fail(str(path), "プロパティ「%s」の値または型を保持できません。" % key)
+				return
+
+func _same_value(original: Variant, converted: Variant) -> bool:
+	if original is Resource and original.is_built_in():
+		if not converted is Resource or original.get_class() != converted.get_class():
+			return false
+		for info in original.get_property_list():
+			if info.usage & PROPERTY_USAGE_STORAGE and not _same_value(original.get(info.name), converted.get(info.name)):
+				return false
+		return true
+	if original is Resource and converted is Resource:
+		return original.resource_path == converted.resource_path
+	if typeof(original) != typeof(converted):
+		return false
+	if original is Array or original is Dictionary:
+		if original.size() != converted.size():
+			return false
+		for key in (original.keys() if original is Dictionary else range(original.size())):
+			if original is Dictionary and not converted.has(key):
+				return false
+			if not _same_value(original[key], converted[key]):
+				return false
+		return true
+	return original == converted
 
 func _emit(node: Dictionary, indent: String, lines: PackedStringArray, paths: PackedStringArray) -> void:
 	lines.append(indent + str(node.type) + ":")

@@ -523,7 +523,7 @@ static func encode_data(value: Variant) -> String:
 			if entry.is_empty():
 				return ""
 			if value is Dictionary:
-				if not key is String and not key is StringName:
+				if not key is String:
 					return ""
 				entry = JSON.stringify(key) + ": " + entry
 			parts.append(entry)

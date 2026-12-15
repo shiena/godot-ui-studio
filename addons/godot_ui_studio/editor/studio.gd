@@ -186,7 +186,10 @@ func _choose(action: String) -> void:
 	dialog.current_dir = path.get_base_dir() if path != "" else "res://"
 	dialog.current_file = ""
 	if action == "export":
-		dialog.current_file = (path.get_file().get_basename() if path != "" else "view") + ".tscn"
+		var stem := path.get_file().get_basename() if path != "" else "view"
+		if FileAccess.file_exists(dialog.current_dir.path_join(stem + ".tscn")):
+			stem += "_export"
+		dialog.current_file = stem + ".tscn"
 	dialog.popup_centered_ratio(0.65)
 
 func _file_selected(file: String) -> void:
@@ -209,6 +212,9 @@ func _file_selected(file: String) -> void:
 			elif _write(file, _disk_text()):
 				_load_text(file, _disk_text())
 		"export":
+			if file.get_extension().to_lower() != "tscn":
+				status.text = "書き出し先には .tscn ファイルを指定してください。"
+				return
 			var compiler := Compiler.new()
 			var packed := compiler.pack(code.text)
 			if not packed:

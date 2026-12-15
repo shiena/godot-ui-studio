@@ -177,7 +177,7 @@ func verify_instances() -> void:
 	if not packed:
 		return
 	var converter := SceneConverter.new()
-	var converted := converter.convert_scene(packed)
+	var converted := converter.convert_scene(on_disk(packed))
 	check(converted != "" and converted.contains("Placeholder"), "Nested scene conversion: " + converter.error)
 	var copy := compiler.pack(converted)
 	check(copy != null, compiler.doc.error)
@@ -236,7 +236,7 @@ func verify_connections() -> void:
 	if not scene:
 		return
 	var converter := SceneConverter.new()
-	var converted := converter.convert_scene(scene)
+	var converted := converter.convert_scene(on_disk(scene))
 	check(converted != "", converter.error)
 	var roundtrip := compiler.pack(converted)
 	check(roundtrip != null, compiler.doc.error)
@@ -273,7 +273,9 @@ func verify_nested_scripts(compiler: Compiler) -> void:
 
 func verify_conversion() -> void:
 	var converter := SceneConverter.new()
+	var original := FileAccess.get_sha256("res://examples/panel.tscn")
 	var source := converter.convert_file("res://examples/panel.tscn")
+	check(FileAccess.get_sha256("res://examples/panel.tscn") == original, "Keep the source scene unchanged")
 	check(source != "", "Convert hand-authored scene: " + converter.error)
 	if source != "":
 		var compiler := Compiler.new()
@@ -300,7 +302,7 @@ func verify_conversion() -> void:
 	scene.pack(group)
 	var resource_source := converter.convert_scene(scene)
 	check(resource_source.contains("@resource("), converter.error)
-	var resource_scene := Compiler.new().pack(resource_source)
+	var resource_scene := on_disk(Compiler.new().pack(resource_source))
 	check(resource_scene != null, "Repack embedded styles")
 	if resource_scene:
 		var view := resource_scene.instantiate()
@@ -321,6 +323,9 @@ func verify_conversion() -> void:
 		check(result.get_node("Card").is_in_group("cards") and result.get_node("Timer").wait_time == 2.5, "Preserve groups and nonvisual children")
 		check(result.get_node("Control").anchor_right == 1, "Full rect on child controls")
 		result.free()
+	panel.set_meta("unsupportedKey", Vector2(1, 2))
+	scene.pack(group)
+	check(converter.convert_scene(scene) == "" and converter.error.contains("Card") and converter.error.contains("unsupportedKey"), "Reject property names that would change on import")
 	group.free()
 
 func verify_counter(scene: PackedScene) -> void:
