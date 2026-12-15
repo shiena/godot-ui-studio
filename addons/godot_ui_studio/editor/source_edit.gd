@@ -15,6 +15,9 @@ const SNIPPETS := {
 	"カード": 'PanelContainer:\n    VStack(spacing: 8):\n        Text("Title").font_size(24)\n        Text("Description")',
 }
 
+var _literal := {}
+var _distance := 0.0
+var _number := RegEx.create_from_string(r'"(?:\\.|[^"\\])*"|#.*|(?<![\w.])-?\d+(?:\.\d+)?(?![\w.])')
 var _commands := {}
 const EDIT_MENU := 7200
 
@@ -55,6 +58,7 @@ var _hint_index := -1
 func _ready() -> void:
 	code_completion_enabled = true
 	line_folding = true
+	visibility_changed.connect(_end_literal)
 	gutters_draw_fold_gutter = true
 	_delay.one_shot = true
 	_delay.wait_time = 0.075
@@ -109,6 +113,8 @@ func _cursor() -> Vector2i:
 	return Vector2i(get_caret_column(), get_caret_line())
 
 func _queue_completion() -> void:
+	if _literal:
+		return
 	if has_focus() and get_caret_count() == 1 and not has_selection():
 		if get_code_completion_selected_index() >= 0:
 			_automatic()
@@ -370,6 +376,9 @@ func _back() -> bool:
 	return true
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventMouse and _edit_mouse(event):
+		get_viewport().set_input_as_handled()
+		return
 	if not has_focus() or not event is InputEventKey or not event.pressed or event.echo:
 		return
 	if event.keycode == KEY_F and event.alt_pressed and event.shift_pressed:
@@ -457,3 +466,59 @@ func add_command(action: String, title: String) -> void:
 	_commands[action] = title
 	edit_menu.add_item(title)
 	edit_menu.set_item_metadata(edit_menu.item_count - 1, action)
+
+func _start_number(pos: Vector2i) -> bool:
+	if pos.y < 0 or not _document.owners.has(pos.y):
+		return false
+	for hit in _number.search_all(get_line(pos.y)):
+		if hit.get_start() <= pos.x and pos.x <= hit.get_end() and hit.get_string().is_valid_float():
+			_start_literal(pos.y, hit.get_start(), hit.get_end(), hit.get_string())
+			return true
+	return false
+
+func _start_literal(row: int, column: int, end: int, raw: String) -> void:
+	_end_literal()
+	grab_focus()
+	_dismiss()
+	remove_secondary_carets()
+	deselect()
+	_distance = 0
+	_literal = {"row": row, "column": column, "end": end, "raw": raw}
+	begin_complex_operation()
+
+func _change_literal(value: String) -> void:
+	if not _literal:
+		return
+	var row: int = _literal.row
+	var col: int = _literal.column
+	if get_line(row).substr(col, _literal.end - col) != value:
+		select(row, col, row, _literal.end)
+		insert_text_at_caret(value)
+		_literal.end = col + value.length()
+
+func _end_literal() -> void:
+	if _literal:
+		end_complex_operation()
+		_literal = {}
+
+func _drag_number(dx: float) -> void:
+	_distance += dx
+	var raw: String = _literal.raw
+	var delta := int(_distance / 4.0)
+	if raw.is_valid_int():
+		_change_literal(str(raw.to_int() + delta))
+	else:
+		_change_literal(String.num(raw.to_float() + delta * 0.01, 6))
+
+func _edit_mouse(event: InputEventMouse) -> bool:
+	if _literal:
+		if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			_drag_number(event.relative.x)
+			return true
+		_end_literal()
+		return true
+	if not is_visible_in_tree() or not event is InputEventMouseButton or not event.pressed or event.button_index != MOUSE_BUTTON_LEFT:
+		return false
+	if get_viewport().gui_get_hovered_control() != self:
+		return false
+	return event.alt_pressed and _start_number(get_line_column_at_pos(get_local_mouse_position(), false))

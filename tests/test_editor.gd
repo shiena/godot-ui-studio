@@ -113,6 +113,7 @@ func run() -> void:
 	verify_embed_file(studio)
 	verify_state_extraction(studio)
 	verify_syntax(studio)
+	verify_scrub(studio)
 	verify_completion(studio)
 	verify_scripts(studio)
 	verify_script_fixes(studio)
@@ -636,3 +637,15 @@ func verify_syntax(studio: Studio) -> void:
 	check('VStack(spacing: 8, name: "Group"): # root' in studio.code.text and "# keep" in studio.code.text, "Inline properties and retain comments")
 	studio._command("block")
 	check('    name: "Group"' in studio.code.text and studio._nodes.size() == 2, "Expand arguments into the block")
+
+func verify_scrub(studio: Studio) -> void:
+	studio._load_text("", 'Text("2026").font_size(16) # 123')
+	var edit := studio.code
+	check(not edit._start_number(Vector2i(7, 0)) and not edit._start_number(Vector2i(30, 0)), "Skip strings and comments")
+	check(edit._start_number(Vector2i(24, 0)), "Start dragging a numeric property")
+	edit._drag_number(8)
+	edit._drag_number(4)
+	edit._end_literal()
+	check("font_size(19)" in edit.text, "Scrub using cumulative movement")
+	edit.undo()
+	check("font_size(16)" in edit.text, "Undo a complete numeric drag")
