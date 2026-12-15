@@ -602,6 +602,7 @@ func _select(line: int, jump: bool) -> void:
 	outline.scroll_to_item(_items[line])
 	preview.select(line)
 	if jump:
+		code.unfold_line(line)
 		code.set_caret_line(line)
 		code.set_caret_column(_nodes[line].indent.length())
 		code.center_viewport_to_caret()

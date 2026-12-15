@@ -39,6 +39,8 @@ var _hint_index := -1
 
 func _ready() -> void:
 	code_completion_enabled = true
+	line_folding = true
+	gutters_draw_fold_gutter = true
 	_delay.one_shot = true
 	_delay.wait_time = 0.075
 	add_child(_delay)
@@ -308,6 +310,7 @@ func _highlight_scripts() -> void:
 func _go_to(pos: Vector2i, focus := true) -> void:
 	_dismiss()
 	deselect()
+	unfold_line(clampi(pos.y, 0, get_line_count() - 1))
 	set_caret_line(clampi(pos.y, 0, get_line_count() - 1))
 	set_caret_column(clampi(pos.x, 0, get_line(get_caret_line()).length()))
 	if focus:

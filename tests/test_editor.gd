@@ -89,6 +89,7 @@ func run() -> void:
 	studio.save_document()
 	check(studio.is_dirty() and FileAccess.get_file_as_string(tmp).ends_with("# external\r\n"), "Preserve both sides of a conflict")
 	DirAccess.remove_absolute(tmp)
+	verify_folds(studio)
 	verify_completion(studio)
 	verify_scripts(studio)
 	verify_script_fixes(studio)
@@ -378,3 +379,12 @@ func check(ok: bool, message: String) -> void:
 	if not ok:
 		failures += 1
 		push_error(message)
+
+func verify_folds(studio: Studio) -> void:
+	studio._load_text("", 'VStack:\n    Text("A")\n@script("Draft"):\n    extends Label\n@preview("Test"):\n    score: 4\n')
+	var code := studio.code
+	for row in [0, 2, 4]:
+		code.fold_line(row)
+		check(code.is_line_folded(row), "Fold UI and directive blocks")
+		code._go_to(Vector2i(4, row + 1))
+		check(not code.is_line_folded(row), "Reveal folded target")
