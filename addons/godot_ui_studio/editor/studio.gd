@@ -30,6 +30,7 @@ var code := SourceEdit.new()
 var outline := Outline.new()
 var comparison := Window.new()
 var grid := GridContainer.new()
+var preview_theme: Theme
 var locale_menu := PopupMenu.new()
 var preview_domain := StringName("gdui_%s" % get_instance_id())
 var locale := ""
@@ -173,6 +174,8 @@ func _ready() -> void:
 	grid.size_flags_horizontal = SIZE_EXPAND_FILL
 	comparison_scroll.add_child(grid)
 	_setup_locales()
+	tools_menu.get_popup().add_item("テーマを試す…", 4)
+	tools_menu.get_popup().add_item("元のテーマに戻す", 5)
 	tools_menu.get_popup().id_pressed.connect(_preview_option)
 	canvas.add_child(preview)
 	preview.file_dropped.connect(func(file, point):
@@ -352,9 +355,11 @@ func _guard_switch(action: Callable) -> void:
 
 func _choose(action: String) -> void:
 	_action = action
-	dialog.file_mode = EditorFileDialog.FILE_MODE_OPEN_FILE if action == "open" else EditorFileDialog.FILE_MODE_SAVE_FILE
+	dialog.file_mode = EditorFileDialog.FILE_MODE_OPEN_FILE if action in ["open", "theme"] else EditorFileDialog.FILE_MODE_SAVE_FILE
 	if action == "open":
 		dialog.filters = PackedStringArray(["*.gdui,*.tscn ; UI Studio / Godot Scene"])
+	elif action == "theme":
+		dialog.filters = PackedStringArray(["*.tres,*.res ; Theme"])
 	elif action in ["extract", "external"]:
 		dialog.filters = PackedStringArray(["*.gd ; GDScript"])
 	elif action == "export":
@@ -378,6 +383,13 @@ func _file_selected(file: String) -> void:
 		status.text = "別のタブで開いているファイルです。"
 		return
 	match _action:
+		"theme":
+			var theme_resource := load(file) as Theme
+			if theme_resource:
+				preview_theme = theme_resource
+				_refresh()
+			else:
+				status.text = "Theme リソースを選択してください。"
 		"open":
 			_open(file)
 		"convert":
@@ -1097,6 +1109,11 @@ func _preview_option(id: int) -> void:
 		preview.queue_redraw()
 	elif id in [1, 2]:
 		_compare(id == 2)
+	elif id == 4:
+		_choose("theme")
+	elif id == 5:
+		preview_theme = null
+		_refresh()
 
 func _close_comparison() -> void:
 	comparison.hide()
@@ -1177,6 +1194,8 @@ func _setup_locales() -> void:
 	tools_menu.get_popup().add_submenu_node_item("言語", locale_menu, 3)
 
 func _style_preview(root: Control) -> void:
+	if preview_theme:
+		root.theme = preview_theme
 	if locale:
 		root.set_translation_domain(preview_domain)
 		root.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_ALWAYS

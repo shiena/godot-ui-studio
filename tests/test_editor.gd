@@ -105,6 +105,7 @@ func run() -> void:
 	verify_snippets(studio)
 	verify_breadcrumbs(studio)
 	verify_locales(studio)
+	verify_theme_override(studio)
 	verify_completion(studio)
 	verify_scripts(studio)
 	verify_script_fixes(studio)
@@ -558,3 +559,14 @@ func verify_locales(studio: Studio) -> void:
 	studio.locale_menu.index_pressed.emit(2)
 	check(studio.preview._root.get_child(0).tr("TITLE") == "タイトル" and TranslationServer.get_locale() == before, "Localize only preview children")
 	studio.locale_menu.index_pressed.emit(0)
+
+func verify_theme_override(studio: Studio) -> void:
+	var theme := Theme.new()
+	theme.default_font_size = 32
+	ResourceSaver.save(theme, "user://sample_theme.tres")
+	studio._load_text("", 'Text("Test")')
+	studio._action = "theme"
+	studio._file_selected("user://sample_theme.tres")
+	check(studio.preview._root.theme.default_font_size == 32 and not studio.is_dirty(), "Try a theme without modifying the document")
+	studio._preview_option(5)
+	check(not studio.preview._root.theme, "Restore the UI theme")
