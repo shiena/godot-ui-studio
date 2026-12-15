@@ -47,6 +47,7 @@ func run() -> void:
 		var meter := custom.instantiate()
 		check(meter is Label and meter.get("amount") == 20, "Resolve named Control scripts")
 		meter.free()
+	verify_blocks()
 	verify_state()
 	verify_instances()
 	verify_exports()
@@ -70,6 +71,36 @@ func run() -> void:
 	if failures == 0:
 		print("PASS: DSL, source ranges, diagnostics, preview, import, scene export and signals")
 	quit(1 if failures else 0)
+
+func verify_blocks() -> void:
+	var source := """@state:
+    visible_title: true
+    items: [{"name":"Potion","count":3},{"name":"Ether","count":2}]
+VStack:
+    If(visible_title):
+        Text("Inventory")
+    ForEach(items, item):
+        HStack:
+            Text(item.name)
+            Text(item.count)
+"""
+	var compiler := Compiler.new()
+	var scene := compiler.pack(source)
+	check(scene != null, compiler.doc.error)
+	if not scene:
+		return
+	var view := on_disk(scene).instantiate()
+	root.add_child(view)
+	var state = view.get_node("UIState")
+	var rows := view.find_children("*", "HBoxContainer", false, false)
+	check(rows.size() == 2 and rows[1].get_child(0).text == "Ether", "Generate rows from state")
+	state.set_value("visible_title", false)
+	check(view.find_children("*", "Label", false, false).is_empty(), "Remove conditional content")
+	state.set_value("items", [{"name":"New","count":7}])
+	check(rows[0].get_child(1).text == "7" and rows[1].get_parent() == null, "Reuse and remove rows")
+	state.set_value("items", [])
+	check(view.find_children("*", "HBoxContainer", false, false).is_empty(), "Empty list")
+	view.free()
 
 func verify_state() -> void:
 	var compiler := Compiler.new()

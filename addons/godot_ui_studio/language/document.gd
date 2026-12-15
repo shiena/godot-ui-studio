@@ -100,6 +100,10 @@ func _header(node: Dictionary) -> void:
 				else:
 					_pos = start
 					key = "scene" if node.type in ["Scene", "Placeholder"] else "text"
+					if node.type == "ForEach":
+						key = "item" if node.props.has("items") else "items"
+					elif node.type == "If":
+						key = "test"
 				_property(node, key, ",)")
 				if _peek() != ",":
 					break

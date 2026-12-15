@@ -12,6 +12,8 @@ var controls := {}
 var _resources := {}
 var _preview := true
 var _initial := {}
+var _locals: Array[String] = []
+var _template := false
 var _exports: Array[Dictionary] = []
 var _signals: Array[Dictionary] = []
 var _scripts: Dictionary[Node, Script] = {}
@@ -57,6 +59,9 @@ func build(source: String, preview := true) -> Control:
 			state.owner = root
 			if preview:
 				state.reset()
+				for generated in root.find_children("*", "", true, false):
+					if generated.has_meta(&"_gdui_line"):
+						controls.get_or_add(generated.get_meta(&"_gdui_line"), generated)
 	_scripts.clear()
 	if not doc.error.is_empty():
 		if root:
@@ -129,6 +134,8 @@ func _instance(node: Dictionary) -> Node:
 	return result
 
 func _build_node(node: Dictionary, parent: Node, root: Control) -> Node:
+	if node.type in ["ForEach", "If"]:
+		return _block(node, parent, root)
 	var type: String = ALIASES.get(node.type, node.type)
 	var custom_path := ""
 	var is_scene: bool = node.type in ["Scene", "Placeholder"]
@@ -158,12 +165,14 @@ func _build_node(node: Dictionary, parent: Node, root: Control) -> Node:
 		control.owner = root
 	else:
 		root = control
-	if control is Control and node.props.get("full_rect", {}).get("raw", "false" if parent else "true") == "true":
+	if control is Control and node.props.get("full_rect", {}).get("raw", "false" if parent or _template else "true") == "true":
 		control.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if node.type == "Spacer":
 		control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		control.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	controls[node.line] = control
+	if _preview and _template:
+		control.set_meta(&"_gdui_line", node.line)
 	var properties := {}
 	for info in control.get_property_list():
 		if info.usage & (PROPERTY_USAGE_GROUP | PROPERTY_USAGE_SUBGROUP | PROPERTY_USAGE_CATEGORY):
@@ -198,6 +207,54 @@ func _build_node(node: Dictionary, parent: Node, root: Control) -> Node:
 		if not doc.error.is_empty():
 			break
 	return control
+
+func _block(node: Dictionary, parent: Node, root: Control) -> Node:
+	var repeat: bool = node.type == "ForEach"
+	var key: String = node.props.get("items" if repeat else "test", {}).get("raw", "")
+	var item: String = node.props.get("item", {}).get("raw", "item")
+	if not parent or node.children.size() != 1 or node.props.size() != (2 if repeat and node.props.has("item") else 1):
+		_error(node.line, "%s needs one child control and a state key." % node.type)
+		return null
+	if not item.is_valid_identifier() or (repeat and (item in _locals or _initial.has(item))):
+		_error(node.line, "Invalid or shadowed row variable '%s'." % item)
+		return null
+	if not _is_local(key) and typeof(_initial.get(key)) != (TYPE_ARRAY if repeat else TYPE_BOOL):
+		_error(node.line, "Expected %s state for '%s'." % ["array" if repeat else "boolean", key])
+		return null
+
+	# Compile an independent scene so each row has its own handlers and script instances.
+	var row = get_script().new()
+	row._preview = _preview
+	row._initial = _initial
+	row._resources = _resources
+	row._locals = _locals.duplicate()
+	row._template = true
+	if repeat:
+		row._locals.append(item)
+	var view: Node = row._build_node(node.children[0], null, null)
+	if row.doc.error.is_empty():
+		row._wire(view, _preview)
+	if not row.doc.error.is_empty():
+		_error(row.doc.error_line, row.doc.error)
+		if view:
+			view.free()
+		return null
+	var scene := PackedScene.new()
+	var result := scene.pack(view)
+	view.free()
+	if result != OK:
+		_error(node.line, "Could not pack the row template.")
+		return null
+	var marker := Node.new()
+	marker.name = node.type
+	marker.set_meta(&"_gdui_block", {"key": key, "item": item if repeat else "", "scene": scene})
+	parent.add_child(marker, true)
+	marker.owner = root
+	controls[node.line] = marker
+	return marker
+
+func _is_local(key: String) -> bool:
+	return key.get_slice(".", 0) in _locals
 
 func _read_script(control: Node, span: Dictionary, properties: Dictionary) -> void:
 	var path = _string_value(span.raw)
@@ -280,14 +337,16 @@ func _apply(control: Node, root: Control, key: String, span: Dictionary, propert
 		_error(span.line, "Unknown property '%s' on %s." % [key, control.get_class()])
 		return
 	var info: Dictionary = properties[path]
+	if _is_local(raw):
+		raw = "bind(" + raw + ")"
 	if raw.begins_with("bind(") and raw.ends_with(")"):
 		var state_key := raw.trim_prefix("bind(").trim_suffix(")").strip_edges()
 		var initial = _initial.get(state_key)
-		if initial == null or info.usage & PROPERTY_USAGE_SCRIPT_VARIABLE or (info.type != TYPE_STRING and not UIState.accepts(info.type, initial)):
+		if info.usage & PROPERTY_USAGE_SCRIPT_VARIABLE or (not _is_local(state_key) and (initial == null or (info.type != TYPE_STRING and not UIState.accepts(info.type, initial)))):
 			_error(span.line, "Unknown or incompatible binding '%s' for '%s'." % [state_key, path])
 			return
 		var bindings: Dictionary = control.get_meta(&"_gdui_bindings", {})
-		bindings[path] = state_key
+		bindings[path] = {"key": state_key, "type": info.type}
 		control.set_meta(&"_gdui_bindings", bindings)
 		return
 	var value = _value(raw, info)
