@@ -82,6 +82,7 @@ func _ready() -> void:
 	for type in ["VStack", "HStack", "ZStack", "Padding", "Background"]:
 		add_command(type, type + " で囲む")
 	add_command("format", "ソースを整形　Shift+Alt+F")
+	add_command("references", "参照を一覧表示　Shift+F12")
 	add_command("rename", "名前を変更　F2")
 	add_command("unwrap", "コンテナを解除")
 	add_command("switch", "縦と横を切り替え")
@@ -371,6 +372,9 @@ func _input(event: InputEvent) -> void:
 			id = _issues[get_caret_line()].id
 		if _show_fixes(id, get_caret_line()):
 			get_viewport().set_input_as_handled()
+	elif event.keycode == KEY_F12 and event.shift_pressed:
+		command_requested.emit("references")
+		get_viewport().set_input_as_handled()
 	elif event.keycode == KEY_F12 and _jump(_reference(_cursor())):
 		get_viewport().set_input_as_handled()
 	elif event.keycode == KEY_LEFT and event.alt_pressed and _back():

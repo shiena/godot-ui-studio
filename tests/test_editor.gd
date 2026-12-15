@@ -101,6 +101,7 @@ func run() -> void:
 	verify_tabs(studio)
 	verify_guides(studio)
 	verify_compare(studio)
+	verify_references(studio)
 	verify_completion(studio)
 	verify_scripts(studio)
 	verify_script_fixes(studio)
@@ -519,3 +520,12 @@ func verify_compare(studio: Studio) -> void:
 	studio._compare(false)
 	check(studio.grid.get_child(1).get_child(1).viewport.size == Vector2i(360, 640), "Compare portrait and landscape")
 	studio._close_comparison()
+
+func verify_references(studio: Studio) -> void:
+	studio._load_text("", '@state:\n    hp: 2\nText(bind(hp))\n')
+	studio.code._go_to(Vector2i(5, 1))
+	studio._command("references")
+	check(studio.references.item_count == 2, "List state declaration and binding")
+	studio.references.hide()
+	studio.references.index_pressed.emit(1)
+	check(studio.code.get_caret_line() == 2 and studio.code._back(), "Navigate reference and return")

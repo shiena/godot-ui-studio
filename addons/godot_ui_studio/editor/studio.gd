@@ -13,6 +13,7 @@ const SAMPLE := "res://examples/main_menu.gdui"
 const TEMPLATE := "VStack(spacing: 12):\n    Text(\"Hello, Godot\").font_size(24)\n"
 const SIZES := [Vector2i(640, 360), Vector2i(360, 640), Vector2i(1280, 720)]
 
+var references := PopupMenu.new()
 var rename_dialog := ConfirmationDialog.new()
 var new_name := LineEdit.new()
 var _rename_pos := Vector2i.ZERO
@@ -100,6 +101,10 @@ func _ready() -> void:
 	var rest := HSplitContainer.new()
 	rest.size_flags_horizontal = SIZE_EXPAND_FILL
 	split.add_child(rest)
+	add_child(references)
+	references.index_pressed.connect(func(i):
+		code._history.append(code._cursor())
+		code._go_to(references.get_item_metadata(i)))
 	center = _pane(rest, "ソース")
 	center.size_flags_horizontal = SIZE_EXPAND_FILL
 	var right := VSplitContainer.new()
@@ -1004,6 +1009,17 @@ func _drop_resource(file: String, line: int) -> void:
 
 func _command(action: String) -> void:
 	var change := Refactor.new(code.text)
+	if action == "references":
+		references.clear()
+		var hits := change.occurrences(code._cursor())
+		if not hits:
+			status.text = "名前にカーソルを合わせてください。"
+			return
+		for hit in hits:
+			references.add_item("%d　%s" % [hit.row + 1, change.lines[hit.row].strip_edges().left(75)])
+			references.set_item_metadata(references.item_count - 1, Vector2i(hit.start, hit.row))
+		references.popup_centered_clamped()
+		return
 	if action == "format":
 		var formatted := change.formatted()
 		_apply_source(formatted, change.error, code.get_caret_line())
