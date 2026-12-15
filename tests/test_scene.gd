@@ -56,6 +56,7 @@ func run() -> void:
 	verify_exports()
 	verify_connections()
 	verify_nested_scripts(compiler)
+	verify_embedded(compiler)
 	var imported := load(SOURCE) as PackedScene
 	verify_counter(imported)
 	var exported := compiler.pack(sample)
@@ -74,6 +75,89 @@ func run() -> void:
 	if failures == 0:
 		print("PASS: DSL, source ranges, diagnostics, preview, import, scene export and signals")
 	quit(1 if failures else 0)
+
+func verify_embedded(compiler: Compiler) -> void:
+	var example := "res://examples/embedded.gdui"
+	var source := FileAccess.get_file_as_string(example).replace("\r\n", "\n")
+	var preview := compiler.build(source.replace("\n", "\r\n"))
+	check(preview != null, "CRLF embedded preview: " + compiler.doc.error)
+	if preview:
+		check(not preview.get_child(0).get_script(), "Embedded scripts stay off preview nodes")
+		preview.free()
+	var scene := load(example) as PackedScene
+	if scene:
+		check_buttons(scene)
+	else:
+		check(false, "Import embedded GDScript")
+	var packed := compiler.pack(source)
+	check(packed != null, "Pack embedded scripts: " + compiler.doc.error)
+	if not packed:
+		return
+	var tmp := "user://shared_scripts_%d.tscn" % Time.get_ticks_usec()
+	check(ResourceSaver.save(packed, tmp) == OK, "Save scripts in a text scene")
+	var text := FileAccess.get_file_as_string(tmp)
+	check(text.count('sub_resource type="GDScript"') == 2 and not text.contains(".godot/ui_studio"), "One subresource per shared script")
+	var converter := SceneConverter.new()
+	var restored := converter.convert_file(tmp)
+	DirAccess.remove_absolute(tmp)
+	check(restored.count('@script("CountButton")') == 1 and restored.count("script: CountButton") == 2, "Restore script identity: " + converter.error)
+	if restored:
+		check_buttons(compiler.pack(restored))
+	var original := packed.instantiate()
+	original.get_child(0).get_script().resource_name = ""
+	original.get_child(1).get_child(1).get_script().resource_name = ""
+	original.free()
+	var anonymous := converter.convert_scene(packed)
+	check(anonymous.contains('@script("ButtonScript2")') and anonymous.count("script: ButtonScript\n") == 2, "Name anonymous scripts without merging distinct resources")
+	var custom := """@script("View"):
+    extends Label
+    signal changed(value: int)
+    @export var amount := 1
+    func show_amount(value: int) -> void:
+    \ttext = str(amount + value) # keep this
+
+Label:
+    script: View
+    amount: 12
+    changed: show_amount
+"""
+	var connected := compiler.pack(custom)
+	check(connected != null, "Definition before root: " + compiler.doc.error)
+	if connected:
+		var label := connected.instantiate()
+		label.emit_signal("changed", 30)
+		check(label.text == "42", "Embedded signal, handler and export")
+		label.free()
+		var extracted := converter.convert_scene(connected)
+		check(extracted.contains("\ttext = str(amount + value) # keep this"), "Preserve original indentation and comments")
+	for invalid in ["Button.script(Missing)", "Button.script(A)\n@script(\"A\"):\n    extends Label", "Label:\n@script(\"A\"):\n    extends Label\n@script(\"A\"):\n    extends Label", "Label:\n@script(\"not valid\"):\n    extends Label", "Label:\n@script(\"Empty\"):"]:
+		var bad := compiler.build(invalid)
+		check(not bad and compiler.doc.error != "", "Reject invalid script: " + invalid)
+		if bad:
+			bad.free()
+	var dynamic := compiler.pack("""@state:
+    rows: [1, 2]
+VStack:
+    ForEach(rows, row):
+        Button("Go").script(Action)
+@script("Action"):
+    extends Button
+""")
+	check(dynamic != null, "Resolve scripts in dynamic templates: " + compiler.doc.error)
+
+func check_buttons(scene: PackedScene) -> void:
+	check(scene != null, "Load scene with built-in scripts")
+	if not scene:
+		return
+	var root := scene.instantiate()
+	var first := root.get_child(0)
+	var second := root.get_child(1).get_child(0)
+	check(first.get_script() and first.get_script() == second.get_script() and first.get_script().is_built_in(), "Keep shared script in the scene")
+	first.call("_pressed")
+	check(first.text == "1" and second.count == 0, "Independent script instances")
+	root.get_child(1).get_child(1).call("_pressed")
+	check(first.text == "0" and second.text == "0", "Execute second embedded script")
+	root.free()
 
 func verify_mocks() -> void:
 	var source := FileAccess.get_file_as_string("res://examples/inventory.gdui")

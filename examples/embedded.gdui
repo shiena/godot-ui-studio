@@ -1,0 +1,23 @@
+VStack(spacing: 8):
+    Button("Count").script(CountButton)
+    HStack:
+        Button("Add").script(CountButton)
+        Button("Reset").script(ResetButton)
+
+@script("CountButton"):
+    extends Button
+
+    @export var count := 0
+
+    func _pressed() -> void:
+        count += 1
+        text = str(count)
+
+@script("ResetButton"):
+    extends Button
+
+    func _pressed() -> void:
+        for button in owner.find_children("*", "Button"):
+            if button != self:
+                button.count = 0
+                button.text = "0"

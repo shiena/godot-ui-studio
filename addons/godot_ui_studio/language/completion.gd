@@ -50,6 +50,12 @@ var _patterns := {}
 var _files := {}
 var _script_bases := {}
 var _quoted := false
+var _blocks := {}
+var _compiled_scripts := {}
+var _in_script := false
+
+func clear_scripts() -> void:
+	_compiled_scripts.clear()
 
 func invalidate_files() -> void:
 	_files.clear()
@@ -75,7 +81,7 @@ func _offer(key: String, kind: int, type: String, detail: String, suffix := "", 
 	var score := 0 if pos == 0 else 100
 	if key.to_lower() != _prefix.to_lower():
 		score += 20
-	if kind == CodeEdit.KIND_FUNCTION and type.ends_with(".gd"):
+	if kind == CodeEdit.KIND_FUNCTION and (type.ends_with(".gd") or type.begins_with("@script")):
 		score -= 10
 	var common := COMMON.find(key)
 	score += common if common >= 0 else COMMON.size()
@@ -106,6 +112,8 @@ func suggest(source: String, row: int, column: int) -> Array[Dictionary]:
 	if mask.length() != left.length():
 		return options
 	_index(lines, row)
+	if _in_script:
+		return options
 	if _quoted:
 		start = mask.rfind('"') + 1
 		while end < _line.length() and _line[end] != '"':
@@ -152,10 +160,15 @@ func _index(lines: PackedStringArray, row: int) -> void:
 	_nodes.clear()
 	_scope.clear()
 	_sections.clear()
+	_blocks.clear()
+	_in_script = false
 	_owner = {}
 	var stack: Array[Dictionary] = []
 	var section := -1
+	var consumed := -1
 	for i in lines.size():
+		if i <= consumed:
+			continue
 		var content := lines[i].strip_edges()
 		if content.begins_with("#") or (content.is_empty() and i != row):
 			continue
@@ -163,6 +176,16 @@ func _index(lines: PackedStringArray, row: int) -> void:
 		if indent == 0 and section >= 0:
 			_section(lines, section, i)
 			section = -1
+		if indent == 0 and content.begins_with("@script"):
+			stack.clear()
+			var block := Document.script_block(lines, i)
+			consumed = block.last
+			var header := _match('^@script\\s*\\(\\s*"([a-zA-Z_][a-zA-Z_0-9]*)"\\s*\\)\\s*:', content)
+			if header:
+				_blocks[header.get_string(1)] = block
+			if row >= i and row <= consumed:
+				_in_script = true
+			continue
 		if content.begins_with("@"):
 			section = i
 			stack.clear()
@@ -203,6 +226,14 @@ func _node_at_cursor(before: String) -> Dictionary:
 				return node
 	return _owner
 
+func _embedded_script(id: String) -> GDScript:
+	if not _blocks.has(id):
+		return null
+	var body: String = _blocks[id].source
+	if _compiled_scripts.get(id, {}).get("source") != body:
+		_compiled_scripts[id] = {"source": body, "script": Document.compile_script(id, body)}
+	return _compiled_scripts[id].script
+
 func _script(path: String) -> Script:
 	if path.begins_with("res://") and ResourceLoader.exists(path, "Script"):
 		return load(path) as Script
@@ -230,9 +261,13 @@ func _describe(node: Dictionary) -> Dictionary:
 		if script:
 			type = script.get_instance_base_type()
 	elif node.props.has("script"):
-		var path = JSON.parse_string(node.props.script.raw)
-		if path is String:
-			script = _script(path)
+		var raw: String = node.props.script.raw
+		if raw.is_valid_identifier():
+			script = _embedded_script(raw)
+		else:
+			var path := JSON.new()
+			if path.parse(raw) == OK and path.data is String:
+				script = _script(path.data)
 	if not ClassDB.class_exists(type) or not ClassDB.is_parent_class(type, "Node"):
 		return {}
 	if not _native.has(type):
@@ -333,6 +368,11 @@ func _context(before: String, left: String) -> void:
 	else:
 		return
 	if key in ["script", "scene"]:
+		if key == "script" and not _quoted and info:
+			for id in _blocks:
+				var script := _embedded_script(id)
+				if script and not script.is_abstract() and ClassDB.is_parent_class(info.type, script.get_instance_base_type()):
+					_offer(id, CodeEdit.KIND_CLASS, "@script", "extends " + str(script.get_instance_base_type()))
 		_paths("Script" if key == "script" else "PackedScene", info.get("type", ""))
 		return
 	if not info:
@@ -404,7 +444,7 @@ func _properties(info: Dictionary, modifier: bool) -> void:
 		var type := _type(p)
 		var owner: String = info.type
 		if p.get("usage", 0) & PROPERTY_USAGE_SCRIPT_VARIABLE and info.script:
-			owner = info.script.resource_path.get_file() + "  ·  @export"
+			owner = _script_title(info.script) + "  ·  @export"
 		var detail := "%s.%s  ·  %s" % [owner, key, type]
 		if p.get("hint") == PROPERTY_HINT_ENUM:
 			detail += "\n" + str(p.hint_string).replace(",", ", ").left(64)
@@ -567,6 +607,9 @@ func _connection_object(current: Dictionary, left: String) -> void:
 		signal_info.args.append({"name": "bound", "type": typeof(value)})
 	_methods(_target(data.get("target", ".")), signal_info)
 
+func _script_title(script: Script) -> String:
+	return script.resource_path.get_file() if script.resource_path else "@script " + script.resource_name
+
 func _methods(target: Dictionary, event: Dictionary) -> void:
 	var info := _describe(target)
 	if not info:
@@ -574,7 +617,7 @@ func _methods(target: Dictionary, event: Dictionary) -> void:
 	var script: Script = info.script
 	while script:
 		for method in script.get_script_method_list():
-			_handler(event, method, script.resource_path.get_file())
+			_handler(event, method, _script_title(script))
 		script = script.get_base_script()
 	for method in ClassDB.class_get_method_list(info.type):
 		if not str(method.name).begins_with("_"):

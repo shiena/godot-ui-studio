@@ -5,6 +5,8 @@ extends RefCounted
 var root: Dictionary = {}
 var sections: Array[Dictionary] = []
 var owners: Dictionary = {}
+var scripts: Dictionary = {}
+var references: Array[Dictionary] = []
 var error := ""
 var error_line := 0
 var error_column := 0
@@ -16,6 +18,8 @@ func parse(source: String) -> void:
 	root = {}
 	sections.clear()
 	owners.clear()
+	scripts.clear()
+	references.clear()
 	error = ""
 	var stack: Array[Dictionary] = []
 	var lines := source.split("\n")
@@ -46,11 +50,31 @@ func parse(source: String) -> void:
 			_pos += 1
 			var section := {"type": _identifier(), "line": index, "indent": "", "body_indent": "", "props": {}, "block": false}
 			_header(section)
-			if section.type not in ["resource", "state", "preview"] or not section.block:
+			if section.type not in ["resource", "state", "preview", "script"] or not section.block:
 				_fail("Unknown or incomplete directive.")
 				return
 			section.args = section.props
 			section.props = {}
+			if section.type == "script":
+				var span: Dictionary = section.args.get("text", {})
+				var json := JSON.new()
+				var id = json.data if json.parse(span.get("raw", "")) == OK else null
+				if not _end() or section.args.size() != 1 or not id is String or not id.is_valid_identifier():
+					_fail('Expected @script("Name"): with a valid identifier.')
+					return
+				if scripts.has(id):
+					_fail("Duplicate script '%s'." % id)
+					return
+				var block := script_block(lines, index)
+				block.id = id
+				block.start = span.start + 1
+				block.end = span.end - 1
+				scripts[id] = block
+				consumed = block.last
+				if block.source.strip_edges().is_empty() or block.indent.is_empty():
+					_fail("Expected an indented GDScript body for '%s'." % id)
+					return
+				continue
 			sections.append(section)
 			stack.append(section)
 		elif _peek() == ".":
@@ -96,6 +120,43 @@ func parse(source: String) -> void:
 			return
 	if root.is_empty():
 		_fail("Expected a root control.")
+
+# Only the outer indent belongs to the DSL. Keep tabs, strings and comments verbatim.
+static func script_block(lines: PackedStringArray, header: int) -> Dictionary:
+	var prefix := ""
+	var last := header
+	for i in range(header + 1, lines.size()):
+		var line := lines[i].trim_suffix("\r")
+		if line.is_empty():
+			continue
+		if not line.begins_with(" ") and not line.begins_with("\t"):
+			break
+		last = i
+		if prefix.is_empty() and not line.strip_edges().is_empty():
+			prefix = line.left(line.length() - line.strip_edges(true, false).length())
+	var body := PackedStringArray()
+	for i in range(header + 1, last + 1):
+		var line := lines[i].trim_suffix("\r")
+		if line.strip_edges() and not line.begins_with(prefix):
+			prefix = ""
+			break
+		body.append(line.trim_prefix(prefix))
+	return {"line": header, "last": last, "indent": prefix, "source": "\n".join(body) + "\n"}
+
+static func indent_script(source: String, prefix := "    ") -> String:
+	var body := source.replace("\r\n", "\n").trim_suffix("\n").split("\n")
+	for i in body.size():
+		if body[i] or i == body.size() - 1:
+			body[i] = prefix + body[i]
+	return "\n".join(body)
+
+static func compile_script(id: String, source: String) -> GDScript:
+	var script := GDScript.new()
+	script.resource_name = id
+	script.source_code = source
+	if script.reload() != OK:
+		return null
+	return script
 
 func _open_collection(raw: String) -> bool:
 	var depth := 0
@@ -190,6 +251,11 @@ func _property(node: Dictionary, key: String, stops: String) -> void:
 		_fail("Duplicate property '%s'." % key)
 	else:
 		node.props[key] = {"raw": raw, "line": _row, "start": start, "end": start + raw.length()}
+		if key == "script" and node.has("children"):
+			var ref: Dictionary = node.props[key].duplicate()
+			ref.first = _line.left(start).strip_edges(false, true).length()
+			ref.last = _pos
+			references.append(ref)
 
 func _identifier() -> String:
 	_space()

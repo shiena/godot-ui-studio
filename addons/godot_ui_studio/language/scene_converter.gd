@@ -7,6 +7,7 @@ var error := ""
 var _resources := {}
 var _definitions: Array[Dictionary] = []
 var _visiting := {}
+var _scripts := {}
 
 func convert_file(path: String) -> String:
 	error = ""
@@ -21,6 +22,7 @@ func convert_scene(scene: PackedScene) -> String:
 	_resources.clear()
 	_definitions.clear()
 	_visiting.clear()
+	_scripts.clear()
 	var state := scene.get_state()
 	if state.get_node_count() == 0 or state.get_base_scene_state():
 		error = ".　空のシーンと継承シーンは変換できません。"
@@ -111,6 +113,13 @@ func convert_scene(scene: PackedScene) -> String:
 			lines.append("    " + key + ": " + definition.props[key])
 			paths.append(definition.path)
 	_emit(nodes["."], "", lines, paths)
+	for id in _scripts:
+		var entry: Dictionary = _scripts[id]
+		lines.append("")
+		lines.append('@script("%s"):' % id)
+		lines.append_array(Compiler.Document.indent_script(entry.source).split("\n"))
+		while paths.size() < lines.size():
+			paths.append(entry.path)
 	var source := "\n".join(lines) + "\n"
 	var compiler := Compiler.new()
 	var preview := compiler.build(source)
@@ -193,6 +202,22 @@ func _literal(value: Variant, path: String, property: String) -> String:
 	return ""
 
 func _embedded(resource: Resource, path: String, property: String) -> String:
+	if resource is GDScript and property == "script":
+		if _resources.has(resource):
+			return _resources[resource]
+		if not resource.has_source_code():
+			return _fail(path, "GDScript のソースがありません。")
+		var name := resource.resource_name
+		if not name.is_valid_identifier():
+			name = resource.get_instance_base_type() + "Script"
+		var id := name
+		var index := 2
+		while _scripts.has(id):
+			id = name + str(index)
+			index += 1
+		_scripts[id] = {"source": resource.source_code, "path": path}
+		_resources[resource] = id
+		return id
 	if _resources.has(resource):
 		return _resources[resource]
 	if resource is Script or resource is PackedScene or resource.get_script() or _visiting.has(resource):

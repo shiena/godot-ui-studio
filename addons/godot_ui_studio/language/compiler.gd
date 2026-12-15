@@ -12,6 +12,7 @@ const ALIASES := {"VStack": "VBoxContainer", "HStack": "HBoxContainer", "ZStack"
 var doc := Document.new()
 var controls := {}
 var _resources := {}
+var _embedded := {}
 var preview_name := ""
 var preview_names: Array[String] = []
 var _preview := true
@@ -29,11 +30,19 @@ func build(source: String, preview := true) -> Control:
 	_signals.clear()
 	_exports.clear()
 	_resources.clear()
+	_embedded.clear()
 	_initial = {}
 	preview_names.clear()
 	doc.parse(source)
 	if not doc.error.is_empty():
 		return null
+	for id in doc.scripts:
+		var block: Dictionary = doc.scripts[id]
+		var script := Document.compile_script(id, block.source)
+		if not script:
+			_error(block.line, "Cannot compile @script '%s'. See the GDScript error in Output." % id)
+			return null
+		_embedded[id] = script
 	for section in doc.sections:
 		if section.type == "state":
 			if section.args or _initial or section.props.is_empty():
@@ -289,6 +298,7 @@ func _block(node: Dictionary, parent: Node, root: Control) -> Node:
 	row._preview = _preview
 	row._initial = _initial
 	row._resources = _resources
+	row._embedded = _embedded
 	row._locals = _locals.duplicate()
 	row._template = true
 	if repeat:
@@ -319,11 +329,20 @@ func _is_local(key: String) -> bool:
 	return key.get_slice(".", 0) in _locals
 
 func _read_script(control: Node, span: Dictionary, properties: Dictionary) -> void:
-	var path = _string_value(span.raw)
-	if typeof(path) != TYPE_STRING or not path.begins_with("res://") or not ResourceLoader.exists(path, "Script"):
-		_error(span.line, "Expected a project script path for %s." % control.get_class())
-		return
-	var script := load(path) as Script
+	var path: String = span.raw
+	var script: Script
+	if path.is_valid_identifier():
+		script = _embedded.get(path)
+		if not script:
+			_error(span.line, "Undefined @script '%s'." % path)
+			return
+	else:
+		var file = _string_value(path)
+		if not file is String or not file.begins_with("res://") or not ResourceLoader.exists(file, "Script"):
+			_error(span.line, "Expected a project script path or @script name for %s." % control.get_class())
+			return
+		path = file
+		script = load(path) as Script
 	if not script or script.is_abstract() or not ClassDB.is_parent_class(control.get_class(), script.get_instance_base_type()):
 		_error(span.line, "Cannot attach '%s' to %s." % [path, control.get_class()])
 		return

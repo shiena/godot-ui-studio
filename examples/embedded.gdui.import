@@ -1,0 +1,13 @@
+[remap]
+
+importer="godot_ui_studio.scene"
+type="PackedScene"
+uid="uid://tobgha63851p"
+path="res://.godot/imported/embedded.gdui-6d11203aa0983f5b7315afec00717296.scn"
+
+[deps]
+
+source_file="res://examples/embedded.gdui"
+dest_files=["res://.godot/imported/embedded.gdui-6d11203aa0983f5b7315afec00717296.scn"]
+
+[params]
