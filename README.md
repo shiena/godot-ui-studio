@@ -1,21 +1,23 @@
 # Godot UI Studio
 
-Godot 4.8のエディタで、宣言的に記述したUIを編集するアドオンです。編集元はテキストファイル（`.gdui`）です。Godotがインポート時に標準の`PackedScene`を生成するため、ゲームでは通常のシーンとして使えます。
+[日本語](README.ja.md)
 
-## サンプルを試す
+Godot UI Studio is a Godot 4.8 editor add-on for building interfaces in a declarative text format (`.gdui`). Select a control in the live preview and edit its properties to update the source. Godot imports each file as a standard `PackedScene` that you can instance in your game.
 
-1. Godot 4.8でこのフォルダーの`project.godot`を開きます。
-2. 画面上部の［UI Studio］を選びます。カウンターのサンプルが開きます。
-3. プレビューの見出し「UI Studio」をクリックします。階層内の要素とソースの該当行が選択されます。
-4. ［プロパティ］の`font_size`を`32`から`48`に変更し、Enterキーを押します。ソース内の数値と見出しの大きさが変わります。
-5. ［保存］をクリックします。
-6. F5キーでプロジェクトを実行し、［Count up］をクリックします。数値が1ずつ増えます。
+## Try the counter
 
-既存のプロジェクトに導入するには、`addons/godot_ui_studio`をプロジェクトの`addons`フォルダーにコピーします。［プロジェクト設定］の［プラグイン］で［Godot UI Studio］を有効にします。［UI Studio］の［新規］からソースを作成できます。
+1. Open [project.godot](project.godot) in Godot 4.8.
+2. Select **UI Studio** at the top of the editor. The counter example opens.
+3. Click the **UI Studio** heading in the preview. The editor selects the label in the hierarchy and moves the caret to its source line.
+4. In **プロパティ** (Properties), change `font_size` from `32` to `48` and press Enter. The number changes in the source and the heading grows in the preview.
+5. Click **保存** (Save).
+6. Press F5 to run the project. Each click on **Count up** increases the counter by one.
 
-## UIを記述する
+To use the add-on in another project, copy `addons/godot_ui_studio` into that project's `addons` folder. Enable **Godot UI Studio** under **Project Settings > Plugins**. In **UI Studio**, click **新規** (New) to create a source file.
 
-次はサンプルの一部です。親子関係をインデントで表し、子やプロパティを持つブロックの先頭行にはコロンを付けます。
+## Write a UI
+
+Indent child controls beneath their parent. End a declaration with a colon when it has a block of child controls or properties.
 
 ```text
 CenterContainer:
@@ -26,7 +28,7 @@ CenterContainer:
         Button("Count up").pressed(count_up)
 ```
 
-`VStack`は`VBoxContainer`、`HStack`は`HBoxContainer`、`Text`は`Label`の別名です。`Grid`、`Image`、`ScrollView`、`Spacer`も使えます。Godotの組み込みControlクラス名で直接記述することもできます。例えば、次の2つの記述は同じラベルを生成します。
+Use built-in Godot control names or aliases. For example, `VStack`, `HStack`, and `Text` create a `VBoxContainer`, an `HBoxContainer`, and a `Label`, respectively. Other aliases include `Grid`, `Image`, `ScrollView`, and `Spacer`. Both declarations below create the same label.
 
 ```text
 Text("Start").font_size(24)
@@ -38,61 +40,63 @@ Label:
     font_size: 24
 ```
 
-| 指定する値 | 記述例 |
+| Value | Example |
 | --- | --- |
-| 文字列と真偽値 | `text: "Start"`、`visible: true` |
-| 数値と列挙値 | `font_size: 24`、`horizontal_alignment: center` |
-| サイズ | `custom_minimum_size: Vector2(240, 48)` |
-| 色 | `font_color: "#91d5ff"` |
-| プロジェクト内のリソース | `theme: "res://ui/menu_theme.tres"` |
-| シグナル | `pressed: count_up`、`.onPressed(count_up)` |
+| String or boolean | `text: "Start"`, `visible: true` |
+| Number or enum value | `font_size: 24`, `horizontal_alignment: center` |
+| Size | `custom_minimum_size: Vector2(240, 48)` |
+| Color | `font_color: "#91d5ff"` |
+| Project resource | `theme: "res://ui/menu_theme.tres"` |
+| Signal handler | `pressed: count_up` or `.onPressed(count_up)` |
 
-値の型とプロパティ名は対象のControlに従います。文字列は二重引用符で囲みます。`#`で行末までコメントを書けます。ハンドラーはルートの`script`に定義します。シグナル引数を受け取るメソッドは、Godotで接続するときと同じ引数にします。プレビューではルートにゲームスクリプトを設定しません。サンプルの処理は[main_menu.gd](examples/main_menu.gd)にあります。
+Property names and value types follow the target control. Enclose strings in double quotes. Use `#` for a comment that extends to the end of the line.
 
-## エディタで操作する
+Define signal handlers in the root control's `script`. Give each handler the arguments its Godot signal emits. The preview displays the controls without attaching the game script. See the [counter script](examples/main_menu.gd).
 
-| 操作 | 結果 |
+## Edit in UI Studio
+
+| Action | Result |
 | --- | --- |
-| ソースの行、階層の要素、プレビュー上のControlをクリック | 3か所で選択を同期し、対象のプロパティを表示 |
-| プロパティの値を入力してEnterキーを押す | 該当する値だけを書き換え、コメント・空白・改行を保持 |
-| ［子を追加］または［削除］をクリック | 選択した要素に子を追加、または選択した部分木を削除 |
-| 階層内で同じ親を持つ要素をドラッグ | 子孫をまとめて並べ替え |
-| ソース欄でCtrl+Zキーを押す | コード入力、プロパティ編集、階層操作を取り消す |
-| プレビュー上部の解像度を選択 | 横長または縦長のビューポートでレイアウトを確認 |
-| ファイルシステムドックで`.gdui`を右クリックし、［UI Studio で開く］を選択 | 選択したファイルの編集を開始 |
-| ［シーンを書き出す］をクリック | 編集中のソースから独立した`.tscn`を保存 |
+| Click a source line, a hierarchy item, or a control in the preview | Select the same element in all three views and show its properties. |
+| Edit a property value and press Enter | Replace that value in the source while preserving surrounding comments, whitespace, and line endings. |
+| Click **子を追加** (Add child) or **削除** (Delete) | Add a child to the selection or delete the selected subtree. |
+| Drag an item above or below a sibling in the hierarchy | Move the item and its children together. |
+| Press Ctrl+Z in the source editor | Undo a text edit, property change, or hierarchy edit. |
+| Choose a resolution above the preview | Inspect the layout in a landscape or portrait viewport. |
+| Right-click a `.gdui` file in the FileSystem dock and select **UI Studio で開く** (Open in UI Studio) | Open the source for editing. |
+| Click **シーンを書き出す** (Export scene) | Save a separate `.tscn` scene from the current source. |
 
-ソースにエラーがあると、画面下部に位置と理由が表示されます。編集中は直前のプレビューを保持します。外部エディタで保存すると、UI Studioの表示中に変更を読み込みます。両方で編集した場合は［別名保存］で手元の編集を残せます。
+If the source contains an error, the editor shows its location and cause below the panes and keeps the last valid preview. With UI Studio visible, it reloads changes you save in an external editor. If both editors have changes, use **別名保存** (Save as) to keep your local edits.
 
-`.tscn`にはシグナル接続と外部リソースへの参照が含まれます。別プロジェクトに移す場合は、参照先のスクリプトやテーマもコピーします。継続して編集する場合は`.gdui`を使います。
+The exported scene includes signal connections and references to external resources. When moving it to another project, copy the scripts and themes it references. Keep the `.gdui` file for further edits in UI Studio.
 
-## 既存のUIシーンを取り込む
+## Convert an existing UI scene
 
-1. ［UI Studio］の［開く］でプロジェクト内の`.tscn`を選びます。[panel.tscn](examples/panel.tscn)で試せます。
-2. 変換先の`.gdui`ファイル名を確認して［保存］をクリックします。生成したソースがUI Studioで開きます。
+1. In **UI Studio**, click **開く** (Open) and choose a `.tscn` file in your project. Try the [example panel](examples/panel.tscn).
+2. Confirm the destination `.gdui` filename and click **Save**. UI Studio opens the generated source.
 
-ファイルシステムドックで`.tscn`を右クリックし、［.gdui に変換］を選ぶこともできます。組み込みControlで構成したシーンが対象です。ノード名と階層、アンカーと余白、対応するプロパティ、外部リソース参照、ルートスクリプトへの通常のシグナル接続を引き継ぎます。
+You can also right-click a `.tscn` file in the FileSystem dock and select **.gdui に変換** (Convert to .gdui). The converter handles scenes made of built-in Godot controls. It preserves node names and hierarchy, anchors and offsets, supported properties, external resource references, and ordinary signal connections to the root script.
 
-継承シーン、子シーンのインスタンス、グループ、子ノードのスクリプト、組み込みリソース、引数をバインドした接続などがある場合、変換は停止し、画面下部に理由が表示されます。組み込みテーマやStyleBoxは、Godotで外部の`.tres`として保存すると参照できます。
+Conversion stops and displays a reason if the scene uses an unsupported feature. Examples include inherited scenes, child scene instances, groups, scripts on child nodes, embedded resources, and bound signal arguments. To convert a scene with a built-in theme or `StyleBox`, save that resource as an external `.tres` file in Godot first.
 
-## 設計と参考実装
+## Design and references
 
-「Godot宣言的UI設計」で検討した案から、Godot標準Controlと専用エディタによる双方向編集を採用しました。パーサーは、各要素の親子関係と各値のソース上の行・開始列・終了列を記録します。プロパティ編集はこの範囲を置換します。プレビュー、インポート、シーン書き出しには同じコンパイラーを使います。
+UI Studio uses native Godot controls in a dedicated editor. The parser records the parent of each element and the line and column range of each property value. A property edit replaces just that range. The preview, importer, and scene exporter use the same compiler.
 
-| 調査対象 | 確認した実装と設計への反映 |
+| Project | Design reference |
 | --- | --- |
-| Estragon（MIT） | コンパイラーが生成コードの範囲と元ソースの位置を対応付けています。UI Studioでは、各値の元ソース範囲をInspector編集と選択同期に使います。[調査したソース](https://github.com/papercraftgames/Estragon/blob/4640962f04544354934d7b27c43931d7da986904/addons/estragon/compiler/source_map.gd) |
-| SwiftGodotBuilder（MIT） | Swiftの結果ビルダーで要素を集め、Godotのノードへ適用しています。UI Studioも宣言の解析とノード生成を分け、標準Controlにレイアウトを委ねます。[調査したソース](https://github.com/johnsusek/SwiftGodotBuilder/blob/b882575c0eed60f973097487a78d137c32c82914/Sources/SwiftGodotBuilder/Components/UI/RichTextLabel.swift) |
-| GodArkup | 公開リポジトリを取得できなかったため、Asset Libraryに記載されたプレビューとシーン生成の仕様を確認しました。[Godot Asset Library](https://godotengine.org/asset-library/asset/4143) |
+| Estragon (MIT) | Estragon maps generated code ranges back to the source. UI Studio uses source ranges to edit values and synchronize the selection. [Source map implementation](https://github.com/papercraftgames/Estragon/blob/4640962f04544354934d7b27c43931d7da986904/addons/estragon/compiler/source_map.gd) |
+| SwiftGodotBuilder (MIT) | Its Swift result builder collects elements and applies them to Godot nodes. UI Studio separates parsing from node creation and uses native controls for layout. [Rich text builder](https://github.com/johnsusek/SwiftGodotBuilder/blob/b882575c0eed60f973097487a78d137c32c82914/Sources/SwiftGodotBuilder/Components/UI/RichTextLabel.swift) |
+| GodArkup | The Asset Library entry describes its preview and scene generation features. [Godot Asset Library](https://godotengine.org/asset-library/asset/4143) |
 
-クローンしたMITの2件は`.references`にあります。アドオン本体はGDScriptで独自に実装しました。組み込みControlの静的な宣言とシグナル接続を扱います。状態の更新は通常のGodotスクリプトに記述します。DSL内の条件分岐とリスト生成は今後の実装候補です。
+The development workspace keeps the two MIT reference checkouts in the Git-ignored `.references` directory. The add-on is an independent GDScript implementation. The `.gdui` language supports static control declarations and signal connections. Use a Godot script for state updates. Conditional declarations and list generation are potential future additions.
 
-## テストを実行する
+## Run the tests
 
-Python 3とGodot 4.8を使います。プロジェクトのルートで次のコマンドを実行します。引数にはGodotの実行ファイルのパスを指定します。
+From the project root, run the test suite with Python 3 and Godot 4.8. Pass the path to your Godot executable. For example, on Windows you can run the following PowerShell command.
 
 ```powershell
 python tests/run.py "$env:USERPROFILE\.local\godot\4.8-stable\Godot_v4.8-stable_win64_console.exe"
 ```
 
-テストは一時プロジェクトでエディタを起動し、編集・保存・取り消し・競合処理を確認します。その後、インポートしたシーンと書き出したシーンの両方でカウンターを操作し、デモの起動を確認します。
+The tests open a temporary project to check editing, saving, undo, and conflicts with external changes. They also exercise the counter in imported and exported scenes and launch the demo.
