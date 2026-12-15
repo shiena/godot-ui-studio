@@ -1,5 +1,5 @@
 @tool
-extends TextureRect
+extends Control
 
 signal picked(line: int)
 
@@ -10,10 +10,18 @@ var _controls := {}
 var _selected: Control
 var interactive := false
 var _inside := false
+var zoom := 1.0
+var pan := Vector2.ZERO
+var _panning := false
+var _resizing := false
+var _resize_origin := Vector2.ZERO
+var _resize_scale := 1.0
 
 func _ready() -> void:
-	expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	clip_contents = true
+	resized.connect(queue_redraw)
+	viewport.size_changed.connect(queue_redraw)
+	tooltip_text = "ホイールで拡大縮小・中ドラッグで移動・中ダブルクリックで全体表示・右下でリサイズ"
 	custom_minimum_size = Vector2(180, 110)
 	size_flags_vertical = SIZE_EXPAND_FILL
 	viewport.size = Vector2i(640, 360)
@@ -22,7 +30,6 @@ func _ready() -> void:
 	viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_PARENT_VISIBLE
 	add_child(viewport)
 	mouse_exited.connect(_leave)
-	texture = viewport.get_texture()
 	var overlay := CanvasLayer.new()
 	viewport.add_child(overlay)
 	overlay.add_child(_highlight)
@@ -34,6 +41,7 @@ func _ready() -> void:
 
 func set_interactive(enabled: bool) -> void:
 	interactive = enabled
+	queue_redraw()
 	viewport.gui_disable_input = not enabled
 	focus_mode = FOCUS_CLICK if enabled else FOCUS_NONE
 	if enabled:
@@ -68,6 +76,73 @@ func _process(_delta: float) -> void:
 		_highlight.position = rect.position
 		_highlight.size = rect.size
 
+func _scale_factor() -> float:
+	return maxf(0.001, minf(size.x / viewport.size.x, size.y / viewport.size.y) * zoom)
+
+func canvas_rect() -> Rect2:
+	var scaled := Vector2(viewport.size) * _scale_factor()
+	return Rect2((size - scaled) * 0.5 + pan, scaled)
+
+func canvas_point(point: Vector2) -> Vector2:
+	return (point - canvas_rect().position) / _scale_factor()
+
+func fit() -> void:
+	zoom = 1.0
+	pan = Vector2.ZERO
+	queue_redraw()
+
+func _zoom_at(point: Vector2, factor: float) -> void:
+	var anchor := canvas_point(point)
+	zoom = clampf(zoom * factor, 0.15, 16.0)
+	pan += point - (canvas_rect().position + anchor * _scale_factor())
+	queue_redraw()
+
+func _draw() -> void:
+	var rect := canvas_rect()
+	draw_texture_rect(viewport.get_texture(), rect, false)
+	if interactive:
+		return
+	var accent := get_theme_color("accent_color", "Editor")
+	for n in [4, 8, 12]:
+		draw_line(rect.end - Vector2(n, 1), rect.end - Vector2(1, n), accent, 2)
+	if _resizing:
+		draw_string(get_theme_default_font(), Vector2(8, 19), "%d × %d" % [viewport.size.x, viewport.size.y])
+
+func _navigate(event: InputEventMouse) -> bool:
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_MIDDLE:
+			_panning = event.pressed
+			if event.double_click:
+				fit()
+			return true
+		if not interactive and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and event.pressed:
+			_zoom_at(event.position, 1.2 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.2)
+			return true
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			if _resizing and not event.pressed:
+				_resizing = false
+				queue_redraw()
+				return true
+			if not interactive and event.pressed and event.position.distance_to(canvas_rect().end) < 17:
+				_resizing = true
+				_resize_origin = canvas_rect().position
+				_resize_scale = _scale_factor()
+				return true
+	if event is InputEventMouseMotion:
+		mouse_default_cursor_shape = CURSOR_FDIAGSIZE if not interactive and event.position.distance_to(canvas_rect().end) < 17 else CURSOR_ARROW
+		if _panning:
+			pan += event.relative
+			queue_redraw()
+			return true
+		if _resizing:
+			viewport.size = Vector2i((event.position - _resize_origin) / _resize_scale).clamp(Vector2i(32, 32), Vector2i(4096, 4096))
+			zoom = 1.0
+			zoom = _resize_scale / _scale_factor()
+			pan = _resize_origin - (size - canvas_rect().size) * 0.5
+			queue_redraw()
+			return true
+	return false
+
 func _gui_input(event: InputEvent) -> void:
 	if not _root:
 		return
@@ -76,19 +151,19 @@ func _gui_input(event: InputEvent) -> void:
 			viewport.push_input(event.duplicate(), true)
 			accept_event()
 		return
+	if _navigate(event):
+		accept_event()
+		return
 	if not interactive and (not event is InputEventMouseButton or not event.pressed or event.button_index != MOUSE_BUTTON_LEFT):
 		return
 	var canvas := Vector2(viewport.size)
-	var zoom := minf(size.x / canvas.x, size.y / canvas.y)
-	if zoom <= 0:
-		return
-	var point: Vector2 = (event.position - (size - canvas * zoom) / 2) / zoom
+	var point := canvas_point(event.position)
 	if interactive:
 		var mapped: InputEventMouse = event.duplicate()
 		mapped.position = point
 		mapped.global_position = point
 		if mapped is InputEventMouseMotion:
-			mapped.relative /= zoom
+			mapped.relative /= _scale_factor()
 		if not _inside:
 			viewport.notify_mouse_entered()
 			_inside = true

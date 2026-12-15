@@ -114,10 +114,27 @@ func _ready() -> void:
 	var sizes := OptionButton.new()
 	for res: Vector2i in SIZES:
 		sizes.add_item("%d × %d" % [res.x, res.y])
-	sizes.item_selected.connect(func(index): preview.viewport.size = SIZES[index])
+	sizes.item_selected.connect(func(index):
+		if index < SIZES.size():
+			preview.viewport.size = SIZES[index]
+			preview.fit()
+	)
+	preview.viewport.size_changed.connect(func():
+		var current := preview.viewport.size
+		var index := SIZES.find(current)
+		if index == -1:
+			if sizes.item_count == SIZES.size():
+				sizes.add_item("Custom")
+			index = SIZES.size()
+			sizes.set_item_text(index, "%d × %d" % [current.x, current.y])
+		elif sizes.item_count > SIZES.size():
+			sizes.remove_item(SIZES.size())
+		sizes.select(index)
+	)
 	var options := HBoxContainer.new()
 	canvas.add_child(options)
 	options.add_child(sizes)
+	_button(options, "全体", preview.fit)
 	datasets.size_flags_horizontal = SIZE_EXPAND_FILL
 	datasets.fit_to_longest_item = false
 	datasets.clip_text = true

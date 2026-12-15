@@ -92,6 +92,7 @@ func run() -> void:
 	verify_folds(studio)
 	verify_diagnostics(studio)
 	verify_hover(studio)
+	verify_zoom(studio)
 	verify_completion(studio)
 	verify_scripts(studio)
 	verify_script_fixes(studio)
@@ -407,3 +408,27 @@ func verify_hover(studio: Studio) -> void:
 	var info := hints.help_at("Button().disabled(true)", 0, 12)
 	check("bool" in info and "無効" in info and "false" in info, "Explain property type, default and use")
 	check(not hints.help_at('Text("disabled")', 0, 9), "No hover on ordinary strings")
+
+func verify_zoom(studio: Studio) -> void:
+	var view := studio.preview
+	view.size = Vector2(640, 360)
+	var p := Vector2(173, 90)
+	var anchor := view.canvas_point(p)
+	view._zoom_at(p, 2)
+	check(view.canvas_point(p).is_equal_approx(anchor), "Zoom keeps pointer anchor")
+	view.pan += Vector2(10, 10)
+	check(view.canvas_point(p + Vector2(10, 10)).is_equal_approx(anchor), "Pan and picking agree")
+	view.fit()
+	var down := InputEventMouseButton.new()
+	down.position = view.canvas_rect().end
+	down.button_index = MOUSE_BUTTON_LEFT
+	down.pressed = true
+	view._navigate(down)
+	var move := InputEventMouseMotion.new()
+	move.position = Vector2(320, 240)
+	view._navigate(move)
+	check(view.viewport.size == Vector2i(320, 240), "Resize viewport from handle")
+	down.pressed = false
+	view._navigate(down)
+	view.viewport.size = Vector2i(640, 360)
+	view.fit()
