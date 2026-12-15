@@ -1,6 +1,8 @@
 @tool
 extends Control
 
+signal file_dropped(path: String, point: Vector2)
+
 signal picked(line: int)
 
 var viewport := SubViewport.new()
@@ -195,3 +197,9 @@ func _pick(control: Control, point: Vector2) -> Control:
 			if found:
 				return found
 	return control if inside and (_controls.values().has(control) or control.has_meta(&"_gdui_line")) else null
+
+func _can_drop_data(_point: Vector2, data: Variant) -> bool:
+	return data is Dictionary and data.get("type") == "files" and data.get("files", []).size() == 1 and data.files[0].get_extension().to_lower() in ["gd", "cs", "tscn", "gdui", "ttf", "otf", "png", "svg", "jpg", "webp", "tres", "res"]
+
+func _drop_data(point: Vector2, data: Variant) -> void:
+	file_dropped.emit(data.files[0], point)

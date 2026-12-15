@@ -94,6 +94,7 @@ func run() -> void:
 	verify_hover(studio)
 	verify_zoom(studio)
 	verify_typed_fields(studio)
+	verify_drops(studio)
 	verify_completion(studio)
 	verify_scripts(studio)
 	verify_script_fixes(studio)
@@ -442,3 +443,12 @@ func verify_typed_fields(studio: Studio) -> void:
 	studio._reset_property(0, "disabled")
 	studio._reset_property(0, "font_color")
 	check(studio.code.text == 'Button("Ok").custom_minimum_size(Vector2(1, 2)) # note', "Reset named arguments and modifiers")
+
+func verify_drops(studio: Studio) -> void:
+	studio._load_text("", "VStack:\n    Button()")
+	studio._drop_resource("res://examples/count_button.gd", 1)
+	check(studio.code.text.ends_with('.script("res://examples/count_button.gd")'), "Attach script on drop")
+	studio._drop_resource("res://examples/panel.tscn", 0)
+	check(studio.code.text.ends_with('Scene("res://examples/panel.tscn")'), "Insert dropped scene")
+	studio.code.undo()
+	check(not "Scene(" in studio.code.text, "Undo dropped child")

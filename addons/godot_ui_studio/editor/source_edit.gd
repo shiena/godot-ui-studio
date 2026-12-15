@@ -1,6 +1,8 @@
 @tool
 extends CodeEdit
 
+signal file_dropped(path: String, point: Vector2)
+
 const Completion = preload("../language/completion.gd")
 const Document = preload("../language/document.gd")
 
@@ -399,3 +401,9 @@ func _menu_command(id: int) -> void:
 			_jump(_menu_ref)
 		GO_BACK:
 			_back()
+
+func _can_drop_data(_point: Vector2, data: Variant) -> bool:
+	return data is Dictionary and data.get("type") == "files" and data.get("files", []).size() == 1 and data.files[0].get_extension().to_lower() in ["gd", "cs", "tscn", "gdui", "ttf", "otf", "png", "svg", "jpg", "webp", "tres", "res"]
+
+func _drop_data(point: Vector2, data: Variant) -> void:
+	file_dropped.emit(data.files[0], point)

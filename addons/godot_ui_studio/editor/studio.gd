@@ -148,6 +148,15 @@ func _ready() -> void:
 	play.toggled.connect(_set_playing)
 	options.add_child(play)
 	canvas.add_child(preview)
+	preview.file_dropped.connect(func(file, point):
+		if preview._root:
+			var hit := preview._pick(preview._root, preview.canvas_point(point))
+			var line = preview._controls.find_key(hit) if hit else null
+			_drop_resource(file, line if line != null else _selected))
+	code.file_dropped.connect(func(file, point):
+		var row := code.get_line_column_at_pos(point).y
+		if _compiler:
+			_drop_resource(file, _compiler.doc.owners.get(row, _selected)))
 	preview.picked.connect(func(line): _select(line, true))
 	var fields := _pane(right, "プロパティ")
 	fields.size_flags_vertical = SIZE_EXPAND_FILL
@@ -831,3 +840,26 @@ func _reset_property(line: int, key: String) -> void:
 	_replace(row, first, row, last, "")
 	_refresh()
 	_select(line, false)
+
+func _drop_resource(file: String, line: int) -> void:
+	if code.text != _compiled or not _nodes.has(line) or not file.begins_with("res://"):
+		return
+	var literal := JSON.stringify(file)
+	if file.get_extension().to_lower() in ["gdui", "tscn"]:
+		if file == path:
+			status.text = "同じファイルは子シーンにできません。"
+			return
+		_select(line, false)
+		_add_child_control("Scene(" + literal + ")")
+		return
+	var value := load(file)
+	if value is Texture2D:
+		if _nodes[line].type in ["TextureRect", "Image"]:
+			_patch_property(line, "texture", literal)
+		else:
+			_select(line, false)
+			_add_child_control("Image().texture(" + literal + ")")
+	elif value is Theme or value is Font or value is Script:
+		_patch_property(line, "theme" if value is Theme else ("font" if value is Font else "script"), literal)
+	else:
+		status.text = "このリソースの種類には対応していません。"
