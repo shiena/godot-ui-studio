@@ -58,13 +58,18 @@ func _leave() -> void:
 		viewport.notify_mouse_exited()
 		_inside = false
 
-func display(root: Control, controls: Dictionary) -> void:
+func clear_preview() -> void:
 	_selected = null
 	_highlight.hide()
 	queue_redraw()
 	if _root:
 		viewport.remove_child(_root)
 		_root.queue_free()
+	_root = null
+	_controls = {}
+
+func display(root: Control, controls: Dictionary) -> void:
+	clear_preview()
 	_root = root
 	_controls = controls
 	viewport.add_child(root)

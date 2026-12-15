@@ -305,6 +305,7 @@ func _switch_tab(index: int) -> void:
 		return
 	_remember()
 	code.hide()
+	preview.clear_preview()
 	_active = index
 	tabs.current_tab = index
 	var tab := _buffers[index]
@@ -485,6 +486,7 @@ func _choose_conversion_target(scene_file: String) -> void:
 	dialog.current_path = scene_file.get_basename() + ".gdui"
 
 func _load_text(file: String, source: String) -> void:
+	preview.clear_preview()
 	path = file
 	code.source_dir = file.get_base_dir() if file else "res://"
 	_dataset = ""
@@ -642,7 +644,8 @@ func _refresh() -> void:
 	if not root:
 		preview.select(-1)
 		_diagnostic(compiler)
-		status.text += "（プレビューは直前の表示です）"
+		if preview._root:
+			status.text += "（プレビューは直前の表示です）"
 		return
 	datasets.clear()
 	datasets.add_item("既定")

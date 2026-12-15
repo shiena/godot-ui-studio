@@ -524,6 +524,19 @@ func verify_tabs(studio: Studio) -> void:
 	studio._switch_tab(index + 1)
 	studio._close_tab()
 	check(studio.path == "", "Close without replacing another tab")
+	studio._new_tab("user://invalid.gdui", "Missing:")
+	check(not studio.preview._root, "Invalid tabs cannot display another document")
+	studio._new_tab("user://third.gdui", "Text()")
+	studio._switch_tab(index + 1)
+	studio._close_tab()
+	check(studio.path == "" and studio.preview._root, "Close invalid tab safely")
+	studio._switch_tab(0)
+	var expected := studio._buffers[1]
+	studio._close_tab()
+	check(studio.code == expected.edit and studio.code == studio._buffers[studio.tabs.current_tab].edit, "Keep active index when closing first tab")
+	studio._switch_tab(studio.tabs.tab_count - 1)
+	studio._close_tab()
+	studio._load_text("", "Label:")
 
 func verify_guides(studio: Studio) -> void:
 	studio._load_text("", 'VStack:\n    Text("Size")\n')
