@@ -494,6 +494,9 @@ func verify_rename(studio: Studio) -> void:
 	check(next.count("points") == 3 and "# score" in next, "Rename state, binding and preview only")
 	var renamed := Studio.Refactor.new(next).rename(Vector2i(31, 3), "Value")
 	check(renamed.count('"Value"') == 2, "Rename scoped node and signal target")
+	var with_binds := src.replace('"method":"hide"', '"method":"hide","bind":[{"target":"Score"}]')
+	var scoped := Studio.Refactor.new(with_binds).rename(Vector2i(31, 3), "Value")
+	check(scoped.count('"Value"') == 2 and scoped.count('"Score"') == 1, "Preserve unrelated target data in binds")
 	var script := 'Button.script(MyAction)\n@script("MyAction"):\n    extends Button\n    # MyAction'
 	check(Studio.Refactor.new(script).rename(Vector2i(16, 0), "Tap").count("Tap") == 2, "Rename script references only")
 

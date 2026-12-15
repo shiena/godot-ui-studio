@@ -114,7 +114,12 @@ func symbols() -> Array[Dictionary]:
 				result.append(_occurrence("state", key_name, prop.line, prop.start + offset, key_name.length()))
 			if not raw.contains('"method"') or not raw.contains('"target"'):
 				continue
+			var info := preload("../language/completion.gd").new().describe_line("\n".join(lines), node.line)
+			if not info.get("signals", {}).has(key):
+				continue
 			for hit in targets.search_all(raw):
+				if not _connection_target(raw, hit.get_start()):
+					continue
 				var root: Dictionary = node
 				while parents[root.line] >= 0 and nodes[parents[root.line]].type not in ["If", "ForEach"]:
 					root = nodes[parents[root.line]]
@@ -134,6 +139,26 @@ func symbols() -> Array[Dictionary]:
 					offset += part.length() + 1
 	return result
 
+# Ignore target-shaped dictionaries inside connection arguments.
+func _connection_target(raw: String, offset: int) -> bool:
+	var level := 0
+	var quoted := false
+	var escaped := false
+	for i in offset:
+		var ch := raw[i]
+		if escaped:
+			escaped = false
+		elif quoted and ch == "\\":
+			escaped = true
+		elif ch == '"':
+			quoted = not quoted
+		elif not quoted:
+			if ch in ["[", "{"]:
+				level += 1
+			elif ch in ["]", "}"]:
+				level -= 1
+	return not quoted and level == (2 if raw.begins_with("[") else 1)
+
 func occurrences(pos: Vector2i) -> Array[Dictionary]:
 	var all := symbols()
 	for token in all:
@@ -149,7 +174,7 @@ func rename(pos: Vector2i, value: String) -> String:
 	if symbol.kind == "node":
 		if not nodes[int(symbol.id)].props.has("name") or value.is_empty() or value != value.validate_node_name() or '"' in value or "\n" in value:
 			return fail("明示したノード名と有効な新しい名前が必要です。")
-	elif not value.is_valid_identifier() or (symbol.kind == "state" and value.to_snake_case() != value):
+	elif not value.is_valid_identifier() or (symbol.kind == "state" and (value.to_snake_case() != value or value.begins_with("on_") or value == "spacing")):
 		return fail("有効な識別子を入力してください。状態名は snake_case です。")
 	for entry in symbols():
 		if entry.kind == symbol.kind and entry.id != symbol.id and entry.id == value and entry.kind != "node":
