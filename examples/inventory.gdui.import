@@ -1,0 +1,14 @@
+[remap]
+
+importer="godot_ui_studio.scene"
+type="PackedScene"
+uid="uid://cdepxojyddx3b"
+path="res://.godot/imported/inventory.gdui-97aec64228fe664fca28d840ccb8fc17.scn"
+
+[deps]
+
+source_file="res://examples/inventory.gdui"
+dest_files=["res://.godot/imported/inventory.gdui-97aec64228fe664fca28d840ccb8fc17.scn"]
+
+[params]
+

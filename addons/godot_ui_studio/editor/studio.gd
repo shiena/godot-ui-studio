@@ -12,6 +12,8 @@ const SIZES := [Vector2i(640, 360), Vector2i(360, 640), Vector2i(1280, 720)]
 var code := CodeEdit.new()
 var outline := Outline.new()
 var preview := Preview.new()
+var datasets := OptionButton.new()
+var _dataset := ""
 var inspector := VBoxContainer.new()
 var status := Label.new()
 var title := Label.new()
@@ -102,7 +104,15 @@ func _ready() -> void:
 	for res: Vector2i in SIZES:
 		sizes.add_item("%d × %d" % [res.x, res.y])
 	sizes.item_selected.connect(func(index): preview.viewport.size = SIZES[index])
-	canvas.add_child(sizes)
+	var options := HBoxContainer.new()
+	canvas.add_child(options)
+	options.add_child(sizes)
+	datasets.size_flags_horizontal = SIZE_EXPAND_FILL
+	datasets.fit_to_longest_item = false
+	datasets.clip_text = true
+	datasets.custom_minimum_size.x = 85 * EditorInterface.get_editor_scale()
+	datasets.item_selected.connect(_choose_dataset)
+	options.add_child(datasets)
 	canvas.add_child(preview)
 	preview.picked.connect(func(line): _select(line, true))
 	var fields := _pane(right, "プロパティ")
@@ -231,6 +241,7 @@ func _choose_conversion_target(scene_file: String) -> void:
 
 func _load_text(file: String, source: String) -> void:
 	path = file
+	_dataset = ""
 	_crlf = source.contains("\r\n")
 	baseline = source
 	_conflict = false
@@ -323,10 +334,15 @@ func _edited() -> void:
 	_caption()
 	debounce.start()
 
+func _choose_dataset(index: int) -> void:
+	_dataset = datasets.get_item_text(index) if index > 0 else ""
+	_refresh()
+
 func _refresh() -> void:
 	debounce.stop()
 	_caption()
 	var compiler := Compiler.new()
+	compiler.preview_name = _dataset
 	var root := compiler.build(code.text)
 	_compiled = code.text
 	_compiler = compiler
@@ -341,6 +357,15 @@ func _refresh() -> void:
 		_diagnostic(compiler)
 		status.text += "（プレビューは直前の表示です）"
 		return
+	datasets.clear()
+	datasets.add_item("既定")
+	datasets.visible = not compiler.preview_names.is_empty()
+	for label in compiler.preview_names:
+		datasets.add_item(label)
+	var active := compiler.preview_names.find(_dataset)
+	if active == -1:
+		_dataset = ""
+	datasets.select(active + 1)
 	preview.display(root, compiler.controls)
 	_branch(compiler.doc.root, null)
 	_selected = -1

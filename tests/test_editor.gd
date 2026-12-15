@@ -20,6 +20,10 @@ func run() -> void:
 		var instance := packed.instantiate()
 		check(instance.get("amount") == 12, "Pack exported values in the editor")
 		instance.free()
+	studio.open_document("res://examples/inventory.gdui")
+	check(studio.datasets.item_count == 4, "List named preview variants")
+	studio._choose_dataset(2)
+	check(studio.preview._root.get_node("UIState").get_value("hp") == 15 and not studio.is_dirty(), "Switch mock data without editing source")
 	var converter := Studio.SceneConverter.new()
 	check(converter.convert_file("res://examples/panel.tscn") != "", "Convert stored layout properties in editor: " + converter.error)
 	var source := "VStack(spacing: 8):\r\n    Text(\"前 # \").font_size(20)  # keep\r\n    Button(\"後\")\r\n"

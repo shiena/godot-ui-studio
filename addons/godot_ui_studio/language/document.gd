@@ -19,7 +19,10 @@ func parse(source: String) -> void:
 	error = ""
 	var stack: Array[Dictionary] = []
 	var lines := source.split("\n")
+	var consumed := -1
 	for index in lines.size():
+		if index <= consumed:
+			continue
 		_row = index
 		_line = lines[index].trim_suffix("\r")
 		_pos = 0
@@ -43,7 +46,7 @@ func parse(source: String) -> void:
 			_pos += 1
 			var section := {"type": _identifier(), "line": index, "indent": "", "body_indent": "", "props": {}, "block": false}
 			_header(section)
-			if section.type not in ["resource", "state"] or not section.block:
+			if section.type not in ["resource", "state", "preview"] or not section.block:
 				_fail("Unknown or incomplete directive.")
 				return
 			section.args = section.props
@@ -67,6 +70,12 @@ func parse(source: String) -> void:
 				if parent.is_empty() or not parent.block:
 					_fail("Properties belong inside a control block.")
 				elif _take(":"):
+					if parent.type in ["state", "preview"] and _peek() in ["[", "{"]:
+						var end := index
+						while _open_collection(_line.substr(_pos)) and end + 1 < lines.size():
+							end += 1
+							_line += " " + lines[end].strip_edges()
+						consumed = end
 					_property(parent, key, "")
 					owners[index] = parent.line
 			else:
@@ -87,6 +96,26 @@ func parse(source: String) -> void:
 			return
 	if root.is_empty():
 		_fail("Expected a root control.")
+
+func _open_collection(raw: String) -> bool:
+	var depth := 0
+	var quoted := false
+	var escaped := false
+	for ch in raw:
+		if escaped:
+			escaped = false
+		elif quoted and ch == "\\":
+			escaped = true
+		elif ch == '"':
+			quoted = not quoted
+		elif not quoted:
+			if ch == "#":
+				break
+			if ch in ["{", "["]:
+				depth += 1
+			elif ch in ["}", "]"]:
+				depth -= 1
+	return depth > 0
 
 func _header(node: Dictionary) -> void:
 	if _peek() == "(":

@@ -1,0 +1,39 @@
+@state:
+    expanded: true
+    hp: 80
+    items: [{"name": "Potion", "count": 3}]
+
+CenterContainer:
+    VStack(spacing: 8):
+        custom_minimum_size: Vector2(240, 0)
+        Text("Inventory").font_size(24)
+        HStack:
+            Text("HP")
+            HSlider:
+                custom_minimum_size: Vector2(145, 0)
+                value: bind(hp)
+            Text(bind(hp))
+        CheckButton("Show items"):
+            button_pressed: bind(expanded)
+        If(expanded):
+            VStack:
+                ForEach(items, item):
+                    HStack:
+                        Text(item.name)
+                        Spacer()
+                        Text(item.count)
+
+@preview("Empty"):
+    items: []
+    hp: 0
+
+@preview("Low HP"):
+    hp: 15
+    items: [
+        {"name": "Elixir", "count": 1},
+        {"name": "Antidote", "count": 2}
+    ]
+
+@preview("Full inventory"):
+    hp: 100
+    items: mock("res://examples/items.json")

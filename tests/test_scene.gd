@@ -47,6 +47,7 @@ func run() -> void:
 		var meter := custom.instantiate()
 		check(meter is Label and meter.get("amount") == 20, "Resolve named Control scripts")
 		meter.free()
+	verify_mocks()
 	verify_blocks()
 	verify_state()
 	verify_instances()
@@ -71,6 +72,27 @@ func run() -> void:
 	if failures == 0:
 		print("PASS: DSL, source ranges, diagnostics, preview, import, scene export and signals")
 	quit(1 if failures else 0)
+
+func verify_mocks() -> void:
+	var source := FileAccess.get_file_as_string("res://examples/inventory.gdui")
+	var compiler := Compiler.new()
+	for label in ["Empty", "Low HP", "Full inventory"]:
+		compiler.preview_name = label
+		var view := compiler.build(source)
+		check(view != null, compiler.doc.error)
+		if not view:
+			return
+		var expected: int = [0, 2, 4][compiler.preview_names.find(label)]
+		check(view.get_node("UIState").get_value("items").size() == expected, "Use the selected mock dataset")
+		check(view.find_children("*", "HBoxContainer", true, false).size() == expected + 1, "Render preview items")
+		view.free()
+	var packed := compiler.pack(source)
+	check(packed != null, compiler.doc.error)
+	if packed:
+		var view := on_disk(packed).instantiate()
+		root.add_child(view)
+		check(view.get_node("UIState").get_value("hp") == 80 and view.get_node("UIState").get_value("items").size() == 1, "Keep preview data out of exports")
+		view.free()
 
 func verify_blocks() -> void:
 	var source := """@state:

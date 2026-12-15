@@ -10,6 +10,8 @@ const ALIASES := {"VStack": "VBoxContainer", "HStack": "HBoxContainer", "ZStack"
 var doc := Document.new()
 var controls := {}
 var _resources := {}
+var preview_name := ""
+var preview_names: Array[String] = []
 var _preview := true
 var _initial := {}
 var _locals: Array[String] = []
@@ -26,6 +28,7 @@ func build(source: String, preview := true) -> Control:
 	_exports.clear()
 	_resources.clear()
 	_initial = {}
+	preview_names.clear()
 	doc.parse(source)
 	if not doc.error.is_empty():
 		return null
@@ -41,10 +44,16 @@ func build(source: String, preview := true) -> Control:
 					_error(span.line, "Expected a named JSON state value.")
 					return null
 				_initial[key] = value
-		else:
+		elif section.type == "resource":
 			_create_resource(section)
 		if not doc.error.is_empty():
 			return null
+	if preview:
+		for section in doc.sections:
+			if section.type == "preview":
+				_read_preview(section)
+				if not doc.error.is_empty():
+					return null
 	var root := _build_node(doc.root, null, null) as Control
 	if doc.error.is_empty():
 		_wire(root, preview)
@@ -69,6 +78,28 @@ func build(source: String, preview := true) -> Control:
 		controls.clear()
 		return null
 	return root
+
+func _read_preview(section: Dictionary) -> void:
+	var label = _string_value(section.args.get("text", {}).get("raw", ""))
+	if section.args.size() != 1 or not label is String or label.is_empty() or label in preview_names:
+		_error(section.line, "Expected a unique preview name.")
+		return
+	preview_names.append(label)
+	for key in section.props:
+		var span: Dictionary = section.props[key]
+		var raw: String = span.raw
+		if raw.begins_with("mock(") and raw.ends_with(")"):
+			var path = _string_value(raw.trim_prefix("mock(").trim_suffix(")"))
+			if not path is String or not path.begins_with("res://") or path.simplify_path() != path or path.get_extension() != "json" or not FileAccess.file_exists(path):
+				_error(span.line, "Expected a project JSON file for mock data.")
+				return
+			raw = FileAccess.get_file_as_string(path).strip_edges()
+		var value = data_literal(raw)
+		if not _initial.has(key) or not UIState.accepts(typeof(_initial[key]), value):
+			_error(span.line, "Unknown or incompatible preview value for '%s'." % key)
+			return
+		if preview_name == label:
+			_initial[key] = value
 
 func pack(source: String) -> PackedScene:
 	var root := build(source, false)
