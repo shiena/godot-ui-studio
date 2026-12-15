@@ -19,6 +19,9 @@ var new_name := LineEdit.new()
 var _rename_pos := Vector2i.ZERO
 var _rename_source := ""
 var workspace := ScriptWorkspace.new()
+var _component_line := -1
+var _component_source := ""
+var _component_tab: SourceEdit
 var _extract_id := ""
 var _external_id := ""
 var tabs := TabBar.new()
@@ -395,6 +398,8 @@ func _file_selected(file: String) -> void:
 		status.text = "別のタブで開いているファイルです。"
 		return
 	match _action:
+		"component":
+			_extract_component(file)
 		"png":
 			if not file.to_lower().ends_with(".png"):
 				status.text = "PNG ファイルを指定してください。"
@@ -1093,6 +1098,15 @@ func _command(action: String) -> void:
 	if code.has_selection() and code.get_selection_to_column() == 0:
 		last -= 1
 	first = change.doc.owners.get(first, first)
+	if action == "component":
+		if not change.nodes.has(first) or change.parents[first] < 0:
+			status.text = "切り出す子ノードを選択してください。"
+			return
+		_component_line = first
+		_component_source = code.text
+		_component_tab = code
+		_choose("component")
+		return
 	if action == "duplicate":
 		var copy := change.duplicate_node(first)
 		if copy:
@@ -1266,3 +1280,31 @@ func _update_state() -> void:
 	for key in values:
 		state.set_value(key, values[key])
 	status.text = "プレビューだけに変更を反映しました。"
+
+func _extract_component(file: String) -> void:
+	if code != _component_tab or code.text != _component_source or not file.begins_with("res://") or not file.ends_with(".gdui") or FileAccess.file_exists(file) or _find_buffer(file) >= 0:
+		status.text = "新しい .gdui ファイルを指定してください。"
+		return
+	var change := Refactor.new(code.text)
+	var original_tab := code
+	var first := _component_line
+	var source := change.component(first)
+	if not source:
+		status.text = change.error
+		return
+	var node: Dictionary = change.nodes[first]
+	var result := change.splice(first, node.last, PackedStringArray([node.indent + "Scene(" + JSON.stringify(file) + ")"]))
+	if not _write(file, source):
+		return
+	status.text = "切り出したファイルをインポートしています。"
+	for attempt in 100:
+		await get_tree().create_timer(0.1).timeout
+		if not is_inside_tree():
+			return
+		if code != original_tab or code.text != "\n".join(change.lines):
+			break
+		if ResourceLoader.exists(file, "PackedScene"):
+			if _apply_source(result, "", first):
+				return
+			break
+	status.text = "ファイルを作成しましたが、参照は置換できませんでした　" + file

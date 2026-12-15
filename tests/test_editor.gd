@@ -109,6 +109,7 @@ func run() -> void:
 	verify_temporary_state(studio)
 	verify_png(studio)
 	verify_duplicate(studio)
+	verify_component(studio)
 	verify_completion(studio)
 	verify_scripts(studio)
 	verify_script_fixes(studio)
@@ -599,3 +600,10 @@ func verify_duplicate(studio: Studio) -> void:
 	check(studio._nodes.size() == 5 and 'name("Row2")' in studio.code.text, "Duplicate a named subtree with a fresh name")
 	studio.code.undo()
 	check(not "Row2" in studio.code.text, "Undo subtree duplication")
+
+func verify_component(studio: Studio) -> void:
+	var ref := Studio.Refactor.new('VStack:\n    Button.script(Tap)\n@script("Tap"):\n    extends Button')
+	var part := ref.component(1)
+	check(part.begins_with("Button.script(Tap).full_rect(false)") and "@script" in part, "Extract an independent component with its script")
+	ref = Studio.Refactor.new('@state:\n    hp: 1\nVStack:\n    Text(bind(hp))')
+	check(not ref.component(3) and ref.error, "Prevent extraction of a dependent component")

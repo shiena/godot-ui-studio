@@ -239,3 +239,27 @@ func duplicate_node(first: int) -> String:
 			if token.kind == "node" and token.id == str(first) and token.row >= first and token.row <= node.last:
 				copy[token.row - first] = copy[token.row - first].insert(token.end, str(id))
 	return splice(node.last + 1, node.last, copy)
+
+func component(first: int) -> String:
+	if not nodes.has(first) or parents[first] < 0:
+		return fail("切り出す子ノードを選択してください。")
+	var node: Dictionary = nodes[first]
+	var body := lines.slice(first, node.last + 1)
+	if not node.props.has("full_rect"):
+		body[0] = body[0].insert(node.header_end, ".full_rect(false)")
+	for i in body.size():
+		body[i] = body[i].trim_prefix(node.indent)
+	var included := {}
+	for ref in doc.references:
+		if ref.line >= first and ref.line <= node.last and doc.scripts.has(ref.raw) and not included.has(ref.raw):
+			included[ref.raw] = true
+			var script: Dictionary = doc.scripts[ref.raw]
+			body.append("")
+			body.append_array(lines.slice(script.line, script.last + 1))
+	var source := "\n".join(body) + "\n"
+	var compiler := Compiler.new()
+	var root := compiler.build(source)
+	if not root:
+		return fail("単独で利用できないため切り出せません　" + compiler.doc.error)
+	root.free()
+	return source
