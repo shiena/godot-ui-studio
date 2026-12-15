@@ -106,6 +106,7 @@ func run() -> void:
 	verify_breadcrumbs(studio)
 	verify_locales(studio)
 	verify_theme_override(studio)
+	verify_temporary_state(studio)
 	verify_completion(studio)
 	verify_scripts(studio)
 	verify_script_fixes(studio)
@@ -570,3 +571,16 @@ func verify_theme_override(studio: Studio) -> void:
 	check(studio.preview._root.theme.default_font_size == 32 and not studio.is_dirty(), "Try a theme without modifying the document")
 	studio._preview_option(5)
 	check(not studio.preview._root.theme, "Restore the UI theme")
+
+func verify_temporary_state(studio: Studio) -> void:
+	studio._load_text("", '@state:\n    hp: 7\nText(bind(hp))\n')
+	studio._preview_option(6)
+	studio.state_dialog.hide()
+	studio.state_text.text = '{"hp": 3}'
+	studio._update_state()
+	check(studio.preview._root.text == "3" and not studio.is_dirty(), "Preview state remains temporary")
+	studio.state_text.text = '{"hp": true}'
+	studio._update_state()
+	check(studio.preview._root.text == "3", "Reject invalid state type")
+	studio._preview_option(7)
+	check(studio.preview._root.text == "7", "Reset temporary state")

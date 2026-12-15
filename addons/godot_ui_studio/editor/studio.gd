@@ -30,6 +30,8 @@ var code := SourceEdit.new()
 var outline := Outline.new()
 var comparison := Window.new()
 var grid := GridContainer.new()
+var state_dialog := ConfirmationDialog.new()
+var state_text := CodeEdit.new()
 var preview_theme: Theme
 var locale_menu := PopupMenu.new()
 var preview_domain := StringName("gdui_%s" % get_instance_id())
@@ -174,6 +176,13 @@ func _ready() -> void:
 	grid.size_flags_horizontal = SIZE_EXPAND_FILL
 	comparison_scroll.add_child(grid)
 	_setup_locales()
+	tools_menu.get_popup().add_item("状態を一時変更…", 6)
+	tools_menu.get_popup().add_item("状態をリセット", 7)
+	add_child(state_dialog)
+	state_dialog.title = "プレビューの状態（JSON）"
+	state_dialog.add_child(state_text)
+	state_text.custom_minimum_size = Vector2(360, 220)
+	state_dialog.confirmed.connect(_update_state)
 	tools_menu.get_popup().add_item("テーマを試す…", 4)
 	tools_menu.get_popup().add_item("元のテーマに戻す", 5)
 	tools_menu.get_popup().id_pressed.connect(_preview_option)
@@ -1109,6 +1118,18 @@ func _preview_option(id: int) -> void:
 		preview.queue_redraw()
 	elif id in [1, 2]:
 		_compare(id == 2)
+	elif id in [6, 7]:
+		var state := _state()
+		if not state:
+			status.text = "@state のある UI を選択してください。"
+		elif id == 7:
+			state.reset()
+		else:
+			var data := {}
+			for key in state.initial:
+				data[key] = state.get_value(key)
+			state_text.text = JSON.stringify(data, "    ", false, true)
+			state_dialog.popup_centered()
 	elif id == 4:
 		_choose("theme")
 	elif id == 5:
@@ -1203,3 +1224,24 @@ func _style_preview(root: Control) -> void:
 func _exit_tree() -> void:
 	if TranslationServer.has_domain(preview_domain):
 		TranslationServer.remove_domain(preview_domain)
+
+func _state() -> Compiler.UIState:
+	if not preview._root or _compiled != code.text or not _nodes:
+		return null
+	return preview._root.get_node_or_null("UIState") as Compiler.UIState
+
+func _update_state() -> void:
+	var state := _state()
+	if not state:
+		return
+	var values = Compiler.data_literal(state_text.text.strip_edges())
+	if not values is Dictionary or values.size() != state.initial.size():
+		status.text = "元と同じキーを持つ JSON オブジェクトを入力してください。"
+		return
+	for key in state.initial:
+		if not state.accepts(typeof(state.initial[key]), values.get(key)):
+			status.text = "値の型を確認してください　" + key
+			return
+	for key in values:
+		state.set_value(key, values[key])
+	status.text = "プレビューだけに変更を反映しました。"
