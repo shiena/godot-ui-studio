@@ -280,6 +280,9 @@ func _get_tooltip(at_position: Vector2) -> String:
 		return "「%s」は未定義です。電球をクリックするか Ctrl+. で作成できます。" % issue.id
 	var pos := get_line_column_at_pos(at_position, false, false)
 	if pos.y >= 0 and pos.x >= 0 and at_position.x > get_total_gutter_width():
+		var file := _hover_file(pos)
+		if file:
+			return file
 		return hints.help_at(text, pos.y, pos.x)
 	return ""
 
@@ -571,3 +574,34 @@ func _pick_color(token: Dictionary) -> void:
 	_start_literal(token.row, token.column, token.end, token.raw)
 	_picker.color = token.value
 	_picker_popup.popup_centered_clamped()
+
+func _hover_file(pos: Vector2i) -> String:
+	for hit in _number.search_all(get_line(pos.y)):
+		if hit.get_start() <= pos.x and pos.x < hit.get_end() and hit.get_string().begins_with('"res://'):
+			var file = JSON.parse_string(hit.get_string())
+			if file is String and ResourceLoader.exists(file):
+				return file
+	return ""
+
+func _make_custom_tooltip(for_text: String) -> Object:
+	if not for_text.begins_with("res://") or not ResourceLoader.exists(for_text):
+		return null
+	var type := EditorInterface.get_resource_filesystem().get_file_type(for_text)
+	if not ClassDB.is_parent_class(type, "Texture2D") and for_text.get_extension() not in ["png", "jpg", "webp", "svg", "jpeg"]:
+		return null
+	return _texture_tip(for_text, load(for_text) as Texture2D)
+
+func _texture_tip(file: String, texture: Texture2D) -> Control:
+	if not texture:
+		return null
+	var tip := VBoxContainer.new()
+	var image := TextureRect.new()
+	image.texture = texture
+	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	image.custom_minimum_size = Vector2(192, 128)
+	tip.add_child(image)
+	var label := Label.new()
+	label.text = "%s  %d × %d" % [file, texture.get_width(), texture.get_height()]
+	tip.add_child(label)
+	return tip

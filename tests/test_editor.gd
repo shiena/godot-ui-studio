@@ -115,6 +115,7 @@ func run() -> void:
 	verify_syntax(studio)
 	verify_scrub(studio)
 	verify_swatch(studio)
+	verify_hover_resource(studio)
 	verify_completion(studio)
 	verify_scripts(studio)
 	verify_script_fixes(studio)
@@ -662,3 +663,11 @@ func verify_swatch(studio: Studio) -> void:
 	check('"#0000ff"' in studio.code.text, "Pick a source color")
 	studio.code.undo()
 	check(studio.code.text == src, "Undo the color change")
+
+func verify_hover_resource(studio: Studio) -> void:
+	studio._load_text("", 'Scene("res://examples/panel.tscn")')
+	check(studio.code._hover_file(Vector2i(12, 0)) == "res://examples/panel.tscn", "Resolve resource tooltip paths")
+	var texture := GradientTexture2D.new()
+	var tip := studio.code._texture_tip("res://test.tres", texture)
+	check(tip.get_child(0).texture == texture and "test.tres" in tip.get_child(1).text, "Show image, dimensions and path")
+	tip.free()
